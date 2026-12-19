@@ -1,0 +1,21 @@
+# Reference assets & media (kept local only — never commit third-party art)
+Assets_Ref/
+screenshots/
+
+# Roblox build & studio artifacts
+*.rbxl
+*.rbxlx
+*.rbxm
+*.rbxmx
+*.lock
+build/
+
+# Package managers
+Packages/
+ServerPackages/
+DevPackages/
+
+# OS & editor temp files
+.DS_Store
+Thumbs.db
+*.tmp
