@@ -46,9 +46,17 @@ local inBattle = false
 SettingsModal.Init(safeViewport, function()
 	inBattle = false
 	BattleReplayer.Stop()
+	HeroBagPanel.ResetLayoutPositions()
 	HeroBagPanel.SetVisible(true)
 	BagDragController.SetEnabled(true)
 	runActionEvent:FireServer("RestartRun")
+end, function()
+	inBattle = false
+	BattleReplayer.Stop()
+	HeroBagPanel.ResetLayoutPositions()
+	HeroBagPanel.SetVisible(true)
+	BagDragController.SetEnabled(true)
+	runActionEvent:FireServer("AbandonRun")
 end)
 
 BagDragController.Init({
@@ -115,6 +123,7 @@ local function applyLatestToUI()
 	if latestState == nil then
 		return
 	end
+	BattleReplayer.SetSpeed3xUnlocked(latestState.speed3xUnlocked == true)
 	HeroBagPanel.ApplyRunMeta(latestState)
 	BagDragController.ApplyServerState(
 		latestState.items or {},
@@ -132,18 +141,19 @@ runStateSyncEvent.OnClientEvent:Connect(function(state)
 end)
 
 battleReplayEvent.OnClientEvent:Connect(function(payload)
-	HeroBagPanel.SetVisible(false)
-	BattleReplayer.Play(
-		payload,
-		payload.playerItems or {},
-		if latestState ~= nil then latestState.tierId else "Base",
-		function()
-			inBattle = false
-			HeroBagPanel.SetVisible(true)
-			BagDragController.SetEnabled(true)
-			applyLatestToUI()
-		end
-	)
+	HeroBagPanel.AnimateOutToBattle(function()
+		BattleReplayer.Play(
+			payload,
+			payload.playerItems or {},
+			if latestState ~= nil then latestState.tierId else "Base",
+			function()
+				inBattle = false
+				applyLatestToUI()
+				HeroBagPanel.AnimateInFromBattle(if latestState ~= nil then latestState.lastMergedNames else nil)
+				BagDragController.SetEnabled(true)
+			end
+		)
+	end)
 end)
 
 -- Request initial authoritative RunState from server

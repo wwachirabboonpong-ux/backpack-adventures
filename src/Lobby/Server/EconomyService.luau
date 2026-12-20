@@ -3,12 +3,13 @@
 -- and Idempotent MarketplaceService.ProcessReceipt (Ring Buffer 100).
 
 local MarketplaceService = game:GetService("MarketplaceService")
+local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local MetaCatalog = require(Shared.Configs.MetaCatalog)
 local ProfileTypes = require(Shared.Types.ProfileTypes)
-local ProfileMigrations = require(Shared.Engine.ProfileMigrations)
+local HandoffSecurity = require(Shared.Engine.HandoffSecurity)
 local StaminaMath = require(Shared.Engine.StaminaMath)
 
 local ProfileManager = require(script.Parent.ProfileManager)
@@ -687,43 +688,57 @@ function EconomyService.RegisterProcessReceipt()
 		end
 
 		local purchaseId = tostring(receiptInfo.PurchaseId)
-		if ProfileMigrations.hasInRingBuffer(profile.processedPurchaseIds, purchaseId) then
+		local decision = HandoffSecurity.applyReceiptTransactional(
+			profile,
+			purchaseId,
+			receiptInfo.ProductId,
+			os.time(),
+			function()
+				return ProfileManager.SaveImmediate(player, true)
+			end
+		)
+		if decision == "PurchaseGranted" then
 			return Enum.ProductPurchaseDecision.PurchaseGranted
 		end
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+end
 
-		local productId = receiptInfo.ProductId
-		local matched = false
-		for i = 1, #MetaCatalog.RobuxCatalog do
-			local prod = MetaCatalog.RobuxCatalog[i]
-			if prod.productId ~= 0 and prod.productId == productId then
-				matched = true
-				if prod.id == "prod_gems_small" then
-					profile.gems += 100
-				elseif prod.id == "prod_gems_large" then
-					profile.gems += 6500
-				elseif prod.id == "prod_monthly_card" then
-					StaminaMath.extendMonthlyCard(profile, os.time())
-				elseif prod.id == "prod_energy_refill" then
-					profile.energy += 30
+function EconomyService.SyncGamepasses(player: Player)
+	if RunService:IsStudio() and game.GameId == 0 then
+		return
+	end
+	local profile = ProfileManager.GetProfile(player)
+	if profile == nil or ProfileManager.IsReadOnly(player) then
+		return
+	end
+	local changed = false
+	for i = 1, #MetaCatalog.RobuxCatalog do
+		local prod = MetaCatalog.RobuxCatalog[i]
+		if prod.kind == "Gamepass" and prod.productId ~= 0 then
+			local ok, owns = pcall(function()
+				return MarketplaceService:UserOwnsGamePassAsync(player.UserId, prod.productId)
+			end)
+			if ok and owns then
+				if prod.id == "pass_speed_3x" and not profile.speed3xUnlocked then
+					profile.speed3xUnlocked = true
+					changed = true
+				elseif prod.id == "pass_lifetime_vip" and not profile.lifetimeVipOwned then
+					profile.lifetimeVipOwned = true
+					changed = true
+				elseif prod.id == "pass_legendary_bag" then
+					for _, cls in { "Warrior", "Ranger", "Wizard" } do
+						if profile.unlockedBackpackTiers[cls] ~= "Legendary" then
+							profile.unlockedBackpackTiers[cls] = "Legendary"
+							changed = true
+						end
+					end
 				end
-				break
 			end
 		end
-
-		if not matched then
-			return Enum.ProductPurchaseDecision.NotProcessedYet
-		end
-
-		ProfileMigrations.pushRingBuffer(
-			profile.processedPurchaseIds,
-			purchaseId,
-			ProfileMigrations.PURCHASE_BUFFER_CAP
-		)
-		local saved = ProfileManager.SaveImmediate(player, true)
-		if not saved then
-			return Enum.ProductPurchaseDecision.NotProcessedYet
-		end
-		return Enum.ProductPurchaseDecision.PurchaseGranted
+	end
+	if changed then
+		ProfileManager.SaveImmediate(player, true)
 	end
 end
 

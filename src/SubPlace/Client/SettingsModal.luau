@@ -26,6 +26,7 @@ local overlay: Frame? = nil
 local connections: { RBXScriptConnection } = {}
 local lowVfxEnabled = false
 local onRestartCallback: (() -> ())? = nil
+local onAbandonCallback: (() -> ())? = nil
 
 local function nextVolStep(v: number): number
 	if v <= 0.05 then
@@ -38,9 +39,10 @@ local function nextVolStep(v: number): number
 	return 0.0
 end
 
-function SettingsModal.Init(safeViewport: Frame, onRestartRun: () -> ())
+function SettingsModal.Init(safeViewport: Frame, onRestartRun: () -> (), onAbandonRun: (() -> ())?)
 	SettingsModal.Destroy()
 	onRestartCallback = onRestartRun
+	onAbandonCallback = onAbandonRun
 
 	local dim = Instance.new("Frame")
 	dim.Name = "SettingsOverlay"
@@ -55,8 +57,8 @@ function SettingsModal.Init(safeViewport: Frame, onRestartRun: () -> ())
 
 	local panel = Instance.new("Frame")
 	panel.Name = "SettingsPanel"
-	panel.Position = UDim2.fromOffset(36, 150)
-	panel.Size = UDim2.fromOffset(288, 308)
+	panel.Position = UDim2.fromOffset(36, 132)
+	panel.Size = UDim2.fromOffset(288, 348)
 	panel.BackgroundColor3 = COLOR_PANEL
 	panel.BorderSizePixel = 0
 	panel.ZIndex = 71
@@ -103,7 +105,8 @@ function SettingsModal.Init(safeViewport: Frame, onRestartRun: () -> ())
 	local sfxBtn =
 		makeRowButton(144, string.format("SFX Vol: %d%%", math.round(sVol * 100)), Color3.fromRGB(39, 32, 62))
 	local vfxBtn = makeRowButton(190, "Low VFX (Hide Numbers): OFF", Color3.fromRGB(39, 32, 62))
-	local restartBtn = makeRowButton(246, "RESTART RUN", Color3.fromRGB(153, 27, 27))
+	local abandonBtn = makeRowButton(242, "ABANDON RUN (R1: +3 EN)", Color3.fromRGB(127, 29, 29))
+	local restartBtn = makeRowButton(290, "RESTART RUN (QA)", Color3.fromRGB(68, 42, 82))
 
 	table.insert(
 		connections,
@@ -143,6 +146,15 @@ function SettingsModal.Init(safeViewport: Frame, onRestartRun: () -> ())
 	)
 	table.insert(
 		connections,
+		abandonBtn.Activated:Connect(function()
+			SettingsModal.Hide()
+			if onAbandonCallback ~= nil then
+				onAbandonCallback()
+			end
+		end)
+	)
+	table.insert(
+		connections,
 		restartBtn.Activated:Connect(function()
 			SettingsModal.Hide()
 			if onRestartCallback ~= nil then
@@ -154,7 +166,7 @@ function SettingsModal.Init(safeViewport: Frame, onRestartRun: () -> ())
 	-- Red Diamond Close (X)
 	local closeBtn = Instance.new("TextButton")
 	closeBtn.AnchorPoint = Vector2.new(0.5, 0.5)
-	closeBtn.Position = UDim2.fromOffset(180, 468)
+	closeBtn.Position = UDim2.fromOffset(180, 492)
 	closeBtn.Size = UDim2.fromOffset(38, 38)
 	closeBtn.Rotation = 45
 	closeBtn.BackgroundColor3 = Color3.fromRGB(185, 28, 28)

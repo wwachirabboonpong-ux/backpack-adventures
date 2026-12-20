@@ -6,6 +6,7 @@
 -- NO UIGridLayout, NO CanvasGroup, all coordinates math.round(), zero churn during drag.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Constants = require(Shared.Constants)
 local BackpackTiers = require(Shared.Configs.BackpackTiers)
@@ -14,6 +15,7 @@ local RecipeCatalog = require(Shared.Configs.RecipeCatalog)
 local GridMath = require(Shared.Engine.GridMath)
 local SynergySolver = require(Shared.Engine.SynergySolver)
 local ItemSchema = require(Shared.Types.ItemSchema)
+local UITheme = require(Shared.UI.UITheme)
 
 type BackpackTierId = ItemSchema.BackpackTierId
 type ItemConfig = ItemSchema.ItemConfig
@@ -97,6 +99,16 @@ type ShopSlotUI = {
 local HeroBagPanel = {}
 
 local rootFrame: Frame? = nil
+local stageFrameRef: Frame? = nil
+local bagPanelRef: Frame? = nil
+local shopFrameRef: Frame? = nil
+local footerFrameRef: Frame? = nil
+local poolOverlayRef: Frame? = nil
+local mergeBannerRef: Frame? = nil
+local mergeBannerLbl: TextLabel? = nil
+local shopSellStroke: UIStroke? = nil
+local activeTweens: { Tween } = {}
+local transitionToken = 0
 local itemsLayer: Frame? = nil
 local storageStroke: UIStroke? = nil
 local stageTitleLbl: TextLabel? = nil
@@ -114,6 +126,14 @@ local goldLbl: TextLabel? = nil
 local shopWeightsLbl: TextLabel? = nil
 local rerollButton: TextButton? = nil
 local noticeLbl: TextLabel? = nil
+local stageEnemyNameLbl: TextLabel? = nil
+local tooltipOverlay: Frame? = nil
+local tooltipHeaderBg: Frame? = nil
+local tooltipDmgLbl: TextLabel? = nil
+local tooltipCdLbl: TextLabel? = nil
+local tooltipHasteLbl: TextLabel? = nil
+local tooltipCritLbl: TextLabel? = nil
+local tooltipTagLbl: TextLabel? = nil
 local shopSellOverlay: Frame? = nil
 local shopSellLabel: TextLabel? = nil
 local shopGhostEntry: ItemVisualEntry? = nil
@@ -378,85 +398,434 @@ function HeroBagPanel.Init(safeViewport: Frame): Instance
 	setBtn.Text = "SET"
 	setBtn.ZIndex = 5
 	setBtn.Parent = topBar
+	UITheme.styleBevel(setBtn, "SecondaryStone")
 	settingsButton = setBtn
 
-	-- 2. Inspector / Stage Zone (152 px)
-	local inspFrame = makeBorderFrame(
+	-- 2. Live Dark Forest Stage + Popup Item Tooltip Overlay (152 px, matches ref 17 & 18)
+	local stageFrame = makeBorderFrame(
 		root,
 		"InspectorStageZone",
-		UDim2.fromOffset(8, INSP_Y + 6),
-		UDim2.fromOffset(Constants.VIRTUAL_WIDTH - 16, INSP_H - 12),
-		COLOR_PANEL,
-		COLOR_GRID_LINE,
+		UDim2.fromOffset(0, INSP_Y),
+		UDim2.fromOffset(Constants.VIRTUAL_WIDTH, INSP_H),
+		Color3.fromRGB(16, 15, 32),
+		COLOR_OUTLINE,
 		2,
 		2
 	)
-	inspTitleLabel = makeLabel(
-		inspFrame,
-		"InspTitle",
-		"Tap or Drag an Item",
+	stageFrame.ClipsDescendants = true
+	stageFrameRef = stageFrame
+
+	-- Forest sky & tree silhouettes
+	local treeColor = Color3.fromRGB(24, 34, 42)
+	local treeColorFar = Color3.fromRGB(20, 26, 38)
+	local treePos =
+		{ { 12, 10, 38, 130 }, { 70, 22, 26, 118 }, { 148, 8, 52, 132 }, { 236, 16, 34, 124 }, { 300, 10, 44, 130 } }
+	for i = 1, #treePos do
+		local tp = treePos[i]
+		local trunk = Instance.new("Frame")
+		trunk.Position = UDim2.fromOffset(tp[1], tp[2])
+		trunk.Size = UDim2.fromOffset(tp[3], tp[4])
+		trunk.BackgroundColor3 = if i % 2 == 0 then treeColorFar else treeColor
+		trunk.BorderSizePixel = 0
+		trunk.ZIndex = 2
+		trunk.Parent = stageFrame
+	end
+	local grassStrip = Instance.new("Frame")
+	grassStrip.Position = UDim2.fromOffset(0, 110)
+	grassStrip.Size = UDim2.fromOffset(Constants.VIRTUAL_WIDTH, 42)
+	grassStrip.BackgroundColor3 = Color3.fromRGB(30, 52, 42)
+	grassStrip.BorderSizePixel = 0
+	grassStrip.ZIndex = 2
+	grassStrip.Parent = stageFrame
+
+	-- Curved Stone Arena Island
+	local islandShadow = Instance.new("Frame")
+	islandShadow.Position = UDim2.fromOffset(30, 106)
+	islandShadow.Size = UDim2.fromOffset(300, 34)
+	islandShadow.BackgroundColor3 = Color3.fromRGB(20, 22, 40)
+	islandShadow.BorderSizePixel = 0
+	islandShadow.ZIndex = 3
+	islandShadow.Parent = stageFrame
+	local isCorner = Instance.new("UICorner")
+	isCorner.CornerRadius = UDim.new(1, 0)
+	isCorner.Parent = islandShadow
+
+	local island = Instance.new("Frame")
+	island.Position = UDim2.fromOffset(34, 96)
+	island.Size = UDim2.fromOffset(292, 34)
+	island.BackgroundColor3 = Color3.fromRGB(58, 66, 110)
+	island.BorderSizePixel = 0
+	island.ZIndex = 3
+	island.Parent = stageFrame
+	local islandCorner = Instance.new("UICorner")
+	islandCorner.CornerRadius = UDim.new(1, 0)
+	islandCorner.Parent = island
+
+	-- Hero figure card (left) + segmented HP / Block bar
+	local heroFig = makeBorderFrame(
+		stageFrame,
+		"StageHeroCard",
+		UDim2.fromOffset(66, 28),
+		UDim2.fromOffset(66, 70),
+		Color3.fromRGB(48, 34, 82),
+		COLOR_GOLD,
+		2,
+		5
+	)
+	local heroBody = Instance.new("Frame")
+	heroBody.Position = UDim2.fromOffset(20, 20)
+	heroBody.Size = UDim2.fromOffset(26, 36)
+	heroBody.BackgroundColor3 = Color3.fromRGB(56, 189, 248)
+	heroBody.BorderSizePixel = 0
+	heroBody.ZIndex = 6
+	heroBody.Parent = heroFig
+	local heroCloak = Instance.new("Frame")
+	heroCloak.Position = UDim2.fromOffset(14, 24)
+	heroCloak.Size = UDim2.fromOffset(8, 28)
+	heroCloak.BackgroundColor3 = Color3.fromRGB(185, 28, 28)
+	heroCloak.BorderSizePixel = 0
+	heroCloak.ZIndex = 5
+	heroCloak.Parent = heroFig
+	local heroShield = Instance.new("Frame")
+	heroShield.Position = UDim2.fromOffset(44, 26)
+	heroShield.Size = UDim2.fromOffset(10, 18)
+	heroShield.BackgroundColor3 = Color3.fromRGB(226, 232, 240)
+	heroShield.BorderSizePixel = 0
+	heroShield.ZIndex = 7
+	heroShield.Parent = heroFig
+	local heroHelm = Instance.new("Frame")
+	heroHelm.Position = UDim2.fromOffset(18, 8)
+	heroHelm.Size = UDim2.fromOffset(30, 14)
+	heroHelm.BackgroundColor3 = COLOR_GOLD
+	heroHelm.BorderSizePixel = 0
+	heroHelm.ZIndex = 6
+	heroHelm.Parent = heroFig
+	local heroVisor = Instance.new("Frame")
+	heroVisor.Position = UDim2.fromOffset(24, 15)
+	heroVisor.Size = UDim2.fromOffset(20, 5)
+	heroVisor.BackgroundColor3 = COLOR_OUTLINE
+	heroVisor.BorderSizePixel = 0
+	heroVisor.ZIndex = 7
+	heroVisor.Parent = heroFig
+	makeLabel(
+		heroFig,
+		"HL",
+		"HERO",
+		UDim2.fromOffset(0, 52),
+		UDim2.fromOffset(66, 16),
+		8,
+		COLOR_GOLD,
+		true,
+		Enum.TextXAlignment.Center
+	).ZIndex =
+		7
+
+	local hBar = makeBorderFrame(
+		stageFrame,
+		"StageHeroHp",
+		UDim2.fromOffset(48, 108),
+		UDim2.fromOffset(102, 14),
+		Color3.fromRGB(16, 12, 26),
+		COLOR_OUTLINE,
+		1,
+		6
+	)
+	local hFill = Instance.new("Frame")
+	hFill.Size = UDim2.fromScale(1, 1)
+	hFill.BackgroundColor3 = Color3.fromRGB(220, 38, 38)
+	hFill.BorderSizePixel = 0
+	hFill.ZIndex = 6
+	hFill.Parent = hBar
+	makeLabel(
+		hBar,
+		"T",
+		"HP FULL",
+		UDim2.fromOffset(0, 0),
+		UDim2.fromOffset(102, 14),
+		8,
+		COLOR_TEXT_MAIN,
+		true,
+		Enum.TextXAlignment.Center
+	).ZIndex =
+		7
+
+	local hBlkBar = makeBorderFrame(
+		stageFrame,
+		"StageHeroBlk",
+		UDim2.fromOffset(48, 124),
+		UDim2.fromOffset(102, 10),
+		Color3.fromRGB(16, 12, 26),
+		COLOR_OUTLINE,
+		1,
+		6
+	)
+	local hbFill = Instance.new("Frame")
+	hbFill.Size = UDim2.fromScale(0.75, 1)
+	hbFill.BackgroundColor3 = Color3.fromRGB(56, 189, 248)
+	hbFill.BorderSizePixel = 0
+	hbFill.ZIndex = 6
+	hbFill.Parent = hBlkBar
+
+	-- Next Enemy figure card (right) + segmented HP bar
+	local foeFig = makeBorderFrame(
+		stageFrame,
+		"StageFoeCard",
+		UDim2.fromOffset(228, 28),
+		UDim2.fromOffset(66, 70),
+		Color3.fromRGB(72, 24, 42),
+		Color3.fromRGB(248, 113, 113),
+		2,
+		5
+	)
+	local foeBody = Instance.new("Frame")
+	foeBody.Position = UDim2.fromOffset(18, 22)
+	foeBody.Size = UDim2.fromOffset(30, 34)
+	foeBody.BackgroundColor3 = Color3.fromRGB(217, 178, 120)
+	foeBody.BorderSizePixel = 0
+	foeBody.ZIndex = 6
+	foeBody.Parent = foeFig
+	local foeEyeL = Instance.new("Frame")
+	foeEyeL.Position = UDim2.fromOffset(22, 30)
+	foeEyeL.Size = UDim2.fromOffset(6, 5)
+	foeEyeL.BackgroundColor3 = COLOR_GOLD
+	foeEyeL.BorderSizePixel = 0
+	foeEyeL.ZIndex = 7
+	foeEyeL.Parent = foeFig
+	local foeEyeR = Instance.new("Frame")
+	foeEyeR.Position = UDim2.fromOffset(36, 30)
+	foeEyeR.Size = UDim2.fromOffset(6, 5)
+	foeEyeR.BackgroundColor3 = COLOR_GOLD
+	foeEyeR.BorderSizePixel = 0
+	foeEyeR.ZIndex = 7
+	foeEyeR.Parent = foeFig
+	makeLabel(
+		foeFig,
+		"FL",
+		"NEXT",
+		UDim2.fromOffset(0, 52),
+		UDim2.fromOffset(66, 16),
+		8,
+		Color3.fromRGB(248, 113, 113),
+		true,
+		Enum.TextXAlignment.Center
+	).ZIndex =
+		7
+
+	local fBar = makeBorderFrame(
+		stageFrame,
+		"StageFoeHp",
+		UDim2.fromOffset(210, 108),
+		UDim2.fromOffset(102, 14),
+		Color3.fromRGB(16, 12, 26),
+		COLOR_OUTLINE,
+		1,
+		6
+	)
+	local fFill = Instance.new("Frame")
+	fFill.Size = UDim2.fromScale(1, 1)
+	fFill.BackgroundColor3 = Color3.fromRGB(220, 38, 38)
+	fFill.BorderSizePixel = 0
+	fFill.ZIndex = 6
+	fFill.Parent = fBar
+	stageEnemyNameLbl = makeLabel(
+		fBar,
+		"T",
+		"Goblin Scout",
+		UDim2.fromOffset(0, 0),
+		UDim2.fromOffset(102, 14),
+		8,
+		COLOR_TEXT_MAIN,
+		true,
+		Enum.TextXAlignment.Center
+	)
+	stageEnemyNameLbl.ZIndex = 7
+
+	noticeLbl = makeLabel(
+		stageFrame,
+		"Notice",
+		"VS Goblin Scout",
+		UDim2.fromOffset(120, 8),
+		UDim2.fromOffset(120, 18),
+		8,
+		COLOR_GOLD,
+		true,
+		Enum.TextXAlignment.Center
+	)
+	noticeLbl.BackgroundTransparency = 0.25
+	noticeLbl.BackgroundColor3 = Color3.fromRGB(18, 14, 29)
+	noticeLbl.ZIndex = 8
+
+	-- Popup Item Tooltip (HIDDEN when idle — shows only on tap/select, matches ref 18!)
+	local ttFrame = makeBorderFrame(
+		stageFrame,
+		"TooltipOverlay",
 		UDim2.fromOffset(12, 8),
-		UDim2.fromOffset(320, 22),
-		13,
+		UDim2.fromOffset(Constants.VIRTUAL_WIDTH - 24, INSP_H - 16),
+		Color3.fromRGB(20, 15, 34),
+		COLOR_GOLD,
+		2,
+		28
+	)
+	ttFrame.Visible = false
+	tooltipOverlay = ttFrame
+
+	local ttHdr = Instance.new("Frame")
+	ttHdr.Name = "Header"
+	ttHdr.Position = UDim2.fromOffset(0, 0)
+	ttHdr.Size = UDim2.fromOffset(Constants.VIRTUAL_WIDTH - 24, 28)
+	ttHdr.BackgroundColor3 = Color3.fromRGB(76, 29, 149)
+	ttHdr.BorderSizePixel = 0
+	ttHdr.ZIndex = 29
+	ttHdr.Parent = ttFrame
+	tooltipHeaderBg = ttHdr
+
+	inspTitleLabel = makeLabel(
+		ttHdr,
+		"InspTitle",
+		"Item Name",
+		UDim2.fromOffset(10, 2),
+		UDim2.fromOffset(316, 24),
+		12,
 		COLOR_TEXT_MAIN,
 		true
 	)
+	inspTitleLabel.ZIndex = 30
+
+	-- 4 Stat Chips (DMG / CD / HASTE / CRIT) matching ref 18
+	local chipW = 78
+	local chipSpecs = {
+		{ x = 8, lbl = "DMG", color = Color3.fromRGB(74, 222, 128) },
+		{ x = 90, lbl = "CD", color = Color3.fromRGB(56, 189, 248) },
+		{ x = 172, lbl = "HASTE", color = Color3.fromRGB(250, 204, 21) },
+		{ x = 254, lbl = "CRIT", color = Color3.fromRGB(248, 113, 113) },
+	}
+	local chipValLabels: { TextLabel } = {}
+	for i = 1, #chipSpecs do
+		local cs = chipSpecs[i]
+		local chip = makeBorderFrame(
+			ttFrame,
+			"Chip_" .. cs.lbl,
+			UDim2.fromOffset(cs.x, 34),
+			UDim2.fromOffset(chipW, 24),
+			Color3.fromRGB(32, 26, 54),
+			COLOR_GRID_LINE,
+			1,
+			29
+		)
+		local vLbl = makeLabel(
+			chip,
+			"V",
+			cs.lbl .. " —",
+			UDim2.fromOffset(2, 0),
+			UDim2.fromOffset(chipW - 4, 24),
+			8,
+			cs.color,
+			true,
+			Enum.TextXAlignment.Center
+		)
+		vLbl.ZIndex = 30
+		chipValLabels[i] = vLbl
+	end
+	tooltipDmgLbl = chipValLabels[1]
+	tooltipCdLbl = chipValLabels[2]
+	tooltipHasteLbl = chipValLabels[3]
+	tooltipCritLbl = chipValLabels[4]
+
 	inspMetaLabel = makeLabel(
-		inspFrame,
+		ttFrame,
 		"InspMeta",
-		"Prep 28x28 | Side Storage: Free-Form",
-		UDim2.fromOffset(12, 32),
-		UDim2.fromOffset(320, 18),
-		10,
+		"",
+		UDim2.fromOffset(10, 64),
+		UDim2.fromOffset(316, 16),
+		9,
 		COLOR_TEXT_MUTED,
 		false
 	)
+	inspMetaLabel.ZIndex = 30
 	local statsLbl = makeLabel(
-		inspFrame,
+		ttFrame,
 		"InspStats",
-		"Gold Line = Merged after battle | Cyan = Shop/Bag partner",
-		UDim2.fromOffset(12, 54),
-		UDim2.fromOffset(320, 38),
-		10,
+		"",
+		UDim2.fromOffset(10, 82),
+		UDim2.fromOffset(316, 16),
+		9,
 		COLOR_TEXT_MAIN,
 		true
 	)
-	statsLbl.TextWrapped = true
-	statsLbl.TextYAlignment = Enum.TextYAlignment.Top
+	statsLbl.ZIndex = 30
 	inspStatsLabel = statsLbl
-
 	inspRecipeLabel = makeLabel(
-		inspFrame,
+		ttFrame,
 		"InspRecipe",
-		"Tip: Club + Iron Fang = Spiked Club!",
-		UDim2.fromOffset(12, 96),
-		UDim2.fromOffset(320, 18),
+		"",
+		UDim2.fromOffset(10, 100),
+		UDim2.fromOffset(316, 16),
 		9,
 		Color3.fromRGB(34, 211, 238),
 		true
 	)
-	noticeLbl = makeLabel(
-		inspFrame,
-		"Notice",
-		"Drag to START BATTLE button to Sell",
-		UDim2.fromOffset(12, 116),
-		UDim2.fromOffset(320, 18),
-		9,
-		COLOR_GOLD,
-		false
-	)
+	inspRecipeLabel.ZIndex = 30
 
-	-- 3. HeroBagPanel (224 px)
+	local ttFoot = Instance.new("Frame")
+	ttFoot.Name = "TagFooter"
+	ttFoot.Position = UDim2.fromOffset(0, 118)
+	ttFoot.Size = UDim2.fromOffset(Constants.VIRTUAL_WIDTH - 24, 18)
+	ttFoot.BackgroundColor3 = Color3.fromRGB(36, 22, 62)
+	ttFoot.BorderSizePixel = 0
+	ttFoot.ZIndex = 29
+	ttFoot.Parent = ttFrame
+	tooltipTagLbl = makeLabel(
+		ttFoot,
+		"Tags",
+		"Tags: —",
+		UDim2.fromOffset(10, 0),
+		UDim2.fromOffset(316, 18),
+		8,
+		Color3.fromRGB(216, 180, 254),
+		true
+	)
+	tooltipTagLbl.ZIndex = 30
+
+	-- 3. Stitched Dark-Plum Leather Backpack Casing (224 px, matches ref 17)
 	local bagPanel = makeBorderFrame(
 		root,
 		"HeroBagPanel",
 		UDim2.fromOffset(0, BAG_Y),
 		UDim2.fromOffset(Constants.VIRTUAL_WIDTH, BAG_H),
-		Color3.fromRGB(22, 17, 36),
-		COLOR_GRID_LINE,
+		Color3.fromRGB(48, 30, 52),
+		COLOR_OUTLINE,
 		2,
 		3
 	)
+	bagPanelRef = bagPanel
+	local bagLid = makeBorderFrame(
+		bagPanel,
+		"LeatherLid",
+		UDim2.fromOffset(10, 2),
+		UDim2.fromOffset(Constants.VIRTUAL_WIDTH - 20, 42),
+		Color3.fromRGB(64, 42, 72),
+		Color3.fromRGB(116, 86, 128),
+		1,
+		3
+	)
+	-- Brass corner clasps
+	for _, cx in { 14, 338 } do
+		local clasp = Instance.new("Frame")
+		clasp.Position = UDim2.fromOffset(cx, 38)
+		clasp.Size = UDim2.fromOffset(8, 12)
+		clasp.BackgroundColor3 = Color3.fromRGB(202, 138, 4)
+		clasp.BorderSizePixel = 0
+		clasp.ZIndex = 5
+		clasp.Parent = bagPanel
+	end
+	local lidStitch = Instance.new("Frame")
+	lidStitch.Position = UDim2.fromOffset(4, 37)
+	lidStitch.Size = UDim2.fromOffset(Constants.VIRTUAL_WIDTH - 28, 2)
+	lidStitch.BackgroundColor3 = Color3.fromRGB(148, 118, 162)
+	lidStitch.BackgroundTransparency = 0.55
+	lidStitch.BorderSizePixel = 0
+	lidStitch.ZIndex = 4
+	lidStitch.Parent = bagLid
 	petEnergyLbl = makeLabel(
 		bagPanel,
 		"PetEnergy",
@@ -467,6 +836,7 @@ function HeroBagPanel.Init(safeViewport: Frame): Instance
 		hexToColor3("#38BDF8"),
 		true
 	)
+	petEnergyLbl.ZIndex = 6
 
 	local mBtn = Instance.new("TextButton")
 	mBtn.Name = "MimicButton"
@@ -480,10 +850,7 @@ function HeroBagPanel.Init(safeViewport: Frame): Instance
 	mBtn.Text = "MIMIC (1)"
 	mBtn.ZIndex = 5
 	mBtn.Parent = bagPanel
-	local mStroke = Instance.new("UIStroke")
-	mStroke.Color = COLOR_GOLD
-	mStroke.Thickness = 1
-	mStroke.Parent = mBtn
+	UITheme.styleBevel(mBtn, "AccentPurple")
 	mimicButton = mBtn
 
 	for p = 2, 3 do
@@ -510,7 +877,7 @@ function HeroBagPanel.Init(safeViewport: Frame): Instance
 		)
 	end
 
-	makeLabel(
+	local storageHeader = makeLabel(
 		bagPanel,
 		"StorageHeader",
 		"STORAGE",
@@ -521,6 +888,7 @@ function HeroBagPanel.Init(safeViewport: Frame): Instance
 		true,
 		Enum.TextXAlignment.Center
 	)
+	storageHeader.ZIndex = 6
 
 	for row = 1, Constants.GRID_MAX_ROWS do
 		for col = 1, Constants.GRID_MAX_COLS do
@@ -580,18 +948,63 @@ function HeroBagPanel.Init(safeViewport: Frame): Instance
 	overlay.BackgroundTransparency = 1
 	overlay.ZIndex = 20
 	overlay.Parent = root
+	poolOverlayRef = overlay
 
-	-- 4. Authoritative 4-Slot Shop (152 px)
+	-- Pre-allocated Post-Battle Deferred Merge Flash Banner (zero churn)
+	local mBanner = makeBorderFrame(
+		root,
+		"MergeCalloutBanner",
+		UDim2.fromOffset(26, BAG_Y + 96),
+		UDim2.fromOffset(Constants.VIRTUAL_WIDTH - 52, 42),
+		Color3.fromRGB(36, 20, 62),
+		Color3.fromRGB(254, 240, 138),
+		2,
+		34
+	)
+	mBanner.BackgroundTransparency = 0.06
+	mBanner.Visible = false
+	mergeBannerRef = mBanner
+	mergeBannerLbl = makeLabel(
+		mBanner,
+		"MergeText",
+		"MERGED!",
+		UDim2.fromOffset(8, 0),
+		UDim2.fromOffset(Constants.VIRTUAL_WIDTH - 68, 42),
+		12,
+		Color3.fromRGB(254, 240, 138),
+		true,
+		Enum.TextXAlignment.Center
+	)
+	mergeBannerLbl.ZIndex = 35
+	mergeBannerLbl.TextWrapped = true
+
+	-- 4. Pedestal Shop Counter (152 px, matches ref 17)
 	local shopFrame = makeBorderFrame(
 		root,
 		"ShopPanel",
 		UDim2.fromOffset(0, SHOP_Y),
 		UDim2.fromOffset(Constants.VIRTUAL_WIDTH, SHOP_H),
-		COLOR_PANEL,
-		COLOR_GRID_LINE,
-		1,
+		Color3.fromRGB(34, 22, 30),
+		COLOR_OUTLINE,
+		2,
 		2
 	)
+	shopFrameRef = shopFrame
+	local shopWall = Instance.new("Frame")
+	shopWall.Position = UDim2.fromOffset(0, 0)
+	shopWall.Size = UDim2.fromOffset(Constants.VIRTUAL_WIDTH, 76)
+	shopWall.BackgroundColor3 = Color3.fromRGB(48, 30, 34)
+	shopWall.BorderSizePixel = 0
+	shopWall.ZIndex = 2
+	shopWall.Parent = shopFrame
+	local counterEdge = Instance.new("Frame")
+	counterEdge.Position = UDim2.fromOffset(0, 74)
+	counterEdge.Size = UDim2.fromOffset(Constants.VIRTUAL_WIDTH, 4)
+	counterEdge.BackgroundColor3 = Color3.fromRGB(88, 62, 54)
+	counterEdge.BorderSizePixel = 0
+	counterEdge.ZIndex = 2
+	counterEdge.Parent = shopFrame
+
 	for s = 1, 4 do
 		local sx = 10 + (s - 1) * 86
 		local plat, st = makeBorderFrame(
@@ -599,11 +1012,26 @@ function HeroBagPanel.Init(safeViewport: Frame): Instance
 			"ShopSlot_" .. tostring(s),
 			UDim2.fromOffset(sx, 10),
 			UDim2.fromOffset(82, 104),
-			Color3.fromRGB(28, 22, 46),
+			Color3.fromRGB(42, 34, 58),
 			COLOR_GRID_LINE,
 			1,
 			3
 		)
+		-- Raised stone pedestal shelf inside each slot
+		local shelfTop = Instance.new("Frame")
+		shelfTop.Position = UDim2.fromOffset(2, 54)
+		shelfTop.Size = UDim2.fromOffset(78, 12)
+		shelfTop.BackgroundColor3 = Color3.fromRGB(92, 86, 118)
+		shelfTop.BorderSizePixel = 0
+		shelfTop.ZIndex = 3
+		shelfTop.Parent = plat
+		local shelfFront = Instance.new("Frame")
+		shelfFront.Position = UDim2.fromOffset(2, 66)
+		shelfFront.Size = UDim2.fromOffset(78, 6)
+		shelfFront.BackgroundColor3 = Color3.fromRGB(48, 44, 68)
+		shelfFront.BorderSizePixel = 0
+		shelfFront.ZIndex = 3
+		shelfFront.Parent = plat
 		local saleBadge = makeLabel(
 			plat,
 			"Sale",
@@ -703,26 +1131,24 @@ function HeroBagPanel.Init(safeViewport: Frame): Instance
 	rerollBtn.Text = "REROLL 1G"
 	rerollBtn.ZIndex = 5
 	rerollBtn.Parent = shopFrame
-	local rStroke = Instance.new("UIStroke")
-	rStroke.Color = COLOR_OUTLINE
-	rStroke.Thickness = 1
-	rStroke.Parent = rerollBtn
+	UITheme.styleBevel(rerollBtn, "AccentPurple")
 	rerollButton = rerollBtn
 
 	-- Shop Drag-to-Sell Overlay (pre-allocated, shown when dragging an owned item)
-	local sellOv, _ = makeBorderFrame(
+	local sellOv, sellSt = makeBorderFrame(
 		shopFrame,
 		"ShopSellOverlay",
 		UDim2.fromOffset(6, 6),
 		UDim2.fromOffset(Constants.VIRTUAL_WIDTH - 12, SHOP_H - 12),
-		Color3.fromRGB(127, 29, 29),
-		Color3.fromRGB(248, 113, 113),
+		Color3.fromRGB(108, 22, 42),
+		Color3.fromRGB(244, 63, 94),
 		2,
 		14
 	)
-	sellOv.BackgroundTransparency = 0.25
+	sellOv.BackgroundTransparency = 0.18
 	sellOv.Visible = false
 	shopSellOverlay = sellOv
+	shopSellStroke = sellSt
 	shopSellLabel = makeLabel(
 		sellOv,
 		"SellText",
@@ -736,69 +1162,88 @@ function HeroBagPanel.Init(safeViewport: Frame): Instance
 	)
 	shopSellLabel.ZIndex = 15
 
-	-- 5. Footer (76 px)
+	-- 5. Footer (76 px, centered Gold pill above START BATTLE, flanked by ROTATE / BOOK)
 	local footer = makeBorderFrame(
 		root,
 		"Footer",
 		UDim2.fromOffset(0, FOOTER_Y),
 		UDim2.fromOffset(Constants.VIRTUAL_WIDTH, FOOTER_H),
-		COLOR_PANEL,
-		COLOR_GRID_LINE,
-		1,
+		Color3.fromRGB(20, 15, 32),
+		COLOR_OUTLINE,
+		2,
 		5
 	)
-	goldLbl =
-		makeLabel(footer, "Gold", "GOLD: 8", UDim2.fromOffset(10, 4), UDim2.fromOffset(88, 16), 11, COLOR_GOLD, true)
+	footerFrameRef = footer
+	local goldPill = makeBorderFrame(
+		footer,
+		"GoldPill",
+		UDim2.fromOffset(132, 2),
+		UDim2.fromOffset(96, 18),
+		Color3.fromRGB(36, 26, 52),
+		COLOR_GOLD,
+		1,
+		6
+	)
+	goldLbl = makeLabel(
+		goldPill,
+		"Gold",
+		"GOLD: 8",
+		UDim2.fromOffset(0, 0),
+		UDim2.fromOffset(96, 18),
+		10,
+		COLOR_GOLD,
+		true,
+		Enum.TextXAlignment.Center
+	)
+	goldLbl.ZIndex = 7
 
 	local rotBtn = Instance.new("TextButton")
 	rotBtn.Name = "RotateButton"
-	rotBtn.Position = UDim2.fromOffset(12, 24)
-	rotBtn.Size = UDim2.fromOffset(74, 42)
+	rotBtn.Position = UDim2.fromOffset(14, 22)
+	rotBtn.Size = UDim2.fromOffset(56, 46)
 	rotBtn.BackgroundColor3 = COLOR_UNLOCKED_CELL
 	rotBtn.BorderSizePixel = 0
 	rotBtn.Font = Enum.Font.Code
-	rotBtn.TextSize = 11
+	rotBtn.TextSize = 10
 	rotBtn.TextColor3 = COLOR_TEXT_MAIN
 	rotBtn.Text = "ROTATE"
 	rotBtn.ZIndex = 6
 	rotBtn.Parent = footer
-	local rotStroke = Instance.new("UIStroke")
-	rotStroke.Color = COLOR_GOLD
-	rotStroke.Thickness = 1
-	rotStroke.Parent = rotBtn
+	UITheme.styleBevel(rotBtn, "SecondaryStone")
 	rotateButton = rotBtn
 
 	local startBtn = Instance.new("TextButton")
 	startBtn.Name = "StartBattleButton"
-	startBtn.Position = UDim2.fromOffset(100, 16)
-	startBtn.Size = UDim2.fromOffset(182, 50)
+	startBtn.Position = UDim2.fromOffset(82, 22)
+	startBtn.Size = UDim2.fromOffset(196, 48)
 	startBtn.BackgroundColor3 = COLOR_ACTION_BG
 	startBtn.BorderSizePixel = 0
 	startBtn.Text = ""
 	startBtn.AutoButtonColor = false
 	startBtn.ZIndex = 6
 	startBtn.Parent = footer
-	local startStroke = Instance.new("UIStroke")
-	startStroke.Color = COLOR_OUTLINE
-	startStroke.Thickness = 2
-	startStroke.Parent = startBtn
+	UITheme.styleBevel(startBtn, "PrimaryGold")
+	startBtn.Text = ""
 	startBattleButton = startBtn
 	startBattleLabel = makeLabel(
 		startBtn,
 		"StartLabel",
 		"START BATTLE",
 		UDim2.fromOffset(0, 0),
-		UDim2.fromOffset(182, 50),
+		UDim2.fromOffset(196, 48),
 		14,
 		COLOR_TEXT_MAIN,
 		true,
 		Enum.TextXAlignment.Center
 	)
+	startBattleLabel.ZIndex = 8
+	startBattleLabel.TextStrokeColor3 = COLOR_OUTLINE
+	startBattleLabel.TextStrokeTransparency = 0.25
 
 	local cBtn = Instance.new("TextButton")
 	cBtn.Name = "CodexButton"
-	cBtn.Position = UDim2.fromOffset(294, 20)
-	cBtn.Size = UDim2.fromOffset(54, 44)
+	cBtn.Position = UDim2.fromOffset(290, 22)
+	cBtn.Size = UDim2.fromOffset(56, 46)
 	cBtn.BackgroundColor3 = Color3.fromRGB(76, 29, 149)
 	cBtn.BorderSizePixel = 0
 	cBtn.Font = Enum.Font.Code
@@ -807,10 +1252,7 @@ function HeroBagPanel.Init(safeViewport: Frame): Instance
 	cBtn.Text = "BOOK"
 	cBtn.ZIndex = 6
 	cBtn.Parent = footer
-	local cStroke = Instance.new("UIStroke")
-	cStroke.Color = COLOR_OUTLINE
-	cStroke.Thickness = 1
-	cStroke.Parent = cBtn
+	UITheme.styleBevel(cBtn, "AccentPurple")
 	codexButton = cBtn
 
 	-- Pre-allocated pooled Shop Drag-to-Buy ghost (max 4 footprint cells, Zero Instance Churn)
@@ -1005,8 +1447,11 @@ function HeroBagPanel.SetDraggingMode(isDragging: boolean, sellValue: number?, i
 		shopSellOverlay.Visible = showSell
 		if showSell and shopSellLabel ~= nil then
 			shopSellLabel.Text = if sellValue ~= nil
-				then string.format("DRAG HERE TO SELL (+%dG)", sellValue)
+				then string.format("DRAG HERE TO SELL  +%dG", sellValue)
 				else "DRAG HERE TO SELL"
+		end
+		if showSell and shopSellStroke ~= nil then
+			shopSellStroke.Color = Color3.fromRGB(251, 113, 133)
 		end
 	end
 end
@@ -1035,11 +1480,14 @@ function HeroBagPanel.ApplyRunMeta(state: any)
 		local w = state.shopWeights
 		shopWeightsLbl.Text = string.format("C %d%%  U %d%%  R %d%%  E %d%%", w.Common, w.Uncommon, w.Rare, w.Epic)
 	end
+	if stageEnemyNameLbl ~= nil and state.enemyName ~= nil then
+		stageEnemyNameLbl.Text = tostring(state.enemyName)
+	end
 	if noticeLbl ~= nil then
 		if state.lastMergeNotice ~= nil then
 			noticeLbl.Text = tostring(state.lastMergeNotice)
 		elseif state.enemyName ~= nil then
-			noticeLbl.Text = "Next: " .. tostring(state.enemyName)
+			noticeLbl.Text = "VS " .. tostring(state.enemyName)
 		end
 	end
 	if startBattleButton ~= nil and startBattleLabel ~= nil then
@@ -1153,67 +1601,95 @@ function HeroBagPanel.RenderAll(
 end
 
 function HeroBagPanel.UpdateInspector(item: ItemInstance?, config: ItemConfig?, effectiveStats: EffectiveItemStats?)
-	if inspTitleLabel == nil or inspMetaLabel == nil or inspStatsLabel == nil or inspRecipeLabel == nil then
+	if tooltipOverlay == nil then
 		return
 	end
 	if item == nil or config == nil then
-		inspTitleLabel.Text = "Tap or Drag an Item"
-		inspTitleLabel.TextColor3 = COLOR_TEXT_MAIN
-		inspMetaLabel.Text = "Prep 28x28 | Side Storage: Free-Form"
-		inspStatsLabel.Text = "Gold Line = Merged after battle | Cyan = Shop/Bag partner"
-		inspStatsLabel.TextColor3 = COLOR_TEXT_MAIN
-		inspRecipeLabel.Text = "Tip: Club + Iron Fang = Spiked Club!"
+		-- Hide tooltip when idle so the live Dark Forest Stage shines (matches ref 17)
+		tooltipOverlay.Visible = false
 		return
 	end
-
-	inspTitleLabel.Text = string.format(
-		"%s [%s]  Sell +%dG",
-		config.name,
-		config.rarity,
-		math.max(1, math.floor(item.actualPaidPrice * 0.5))
-	)
-	inspTitleLabel.TextColor3 = hexToColor3(Constants.RARITY_HEX[config.rarity] or Constants.RARITY_HEX.Common)
-
+	tooltipOverlay.Visible = true
+	local rColor = hexToColor3(Constants.RARITY_HEX[config.rarity] or Constants.RARITY_HEX.Common)
+	if tooltipHeaderBg ~= nil then
+		tooltipHeaderBg.BackgroundColor3 = rColor
+	end
+	if inspTitleLabel ~= nil then
+		inspTitleLabel.Text = string.format(
+			"%s [%s]  Sell +%dG",
+			config.name,
+			config.rarity,
+			math.max(1, math.floor(item.actualPaidPrice * 0.5))
+		)
+		inspTitleLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+		inspTitleLabel.TextStrokeColor3 = COLOR_OUTLINE
+		inspTitleLabel.TextStrokeTransparency = 0.2
+	end
 	local locationLabel = if item.inHoldingTray
-		then "Storage"
+		then "Storage (inactive)"
 		else string.format("Grid (%d,%d)", item.gridCol, item.gridRow)
-	inspMetaLabel.Text =
-		string.format("%s | Rot %d° | Tags: %s", locationLabel, item.rotation, table.concat(config.tags, ", "))
+	if inspMetaLabel ~= nil then
+		inspMetaLabel.Text = string.format("%s | Rot %d°", locationLabel, item.rotation)
+	end
+	if tooltipTagLbl ~= nil then
+		tooltipTagLbl.Text = "Tags: " .. table.concat(config.tags, " · ")
+	end
 
 	if effectiveStats ~= nil then
 		local cdStr = if config.baseCooldownTicks > 0
 			then string.format("%.2fs", effectiveStats.effectiveCooldownSec)
-			elseif effectiveStats.activatedBySocket then "ACTIVATED"
+			elseif effectiveStats.activatedBySocket then "ACT"
 			else "—"
-		local dmgPct = math.round(effectiveStats.effectiveDamageCoeff * 100)
-		inspStatsLabel.Text = string.format(
-			"CD: %s | DMG: %d%% | Haste: +%d%% | Crit: +%d%%",
-			cdStr,
-			dmgPct,
-			math.round(effectiveStats.bonusHastePct * 100),
-			math.round(effectiveStats.bonusCritPct * 100)
-		)
-		inspStatsLabel.TextColor3 = if effectiveStats.hasGreenBuff then COLOR_BUFF_GREEN else COLOR_TEXT_MAIN
+		if tooltipDmgLbl ~= nil then
+			tooltipDmgLbl.Text = string.format("DMG %d%%", math.round(effectiveStats.effectiveDamageCoeff * 100))
+		end
+		if tooltipCdLbl ~= nil then
+			tooltipCdLbl.Text = "CD " .. cdStr
+		end
+		if tooltipHasteLbl ~= nil then
+			tooltipHasteLbl.Text = string.format("HST +%d%%", math.round(effectiveStats.bonusHastePct * 100))
+		end
+		if tooltipCritLbl ~= nil then
+			tooltipCritLbl.Text = string.format("CRT +%d%%", math.round(effectiveStats.bonusCritPct * 100))
+		end
+		if inspStatsLabel ~= nil then
+			inspStatsLabel.Text = if effectiveStats.hasGreenBuff
+				then "Synergy Buff ACTIVE!"
+				else "Place near matching sockets"
+			inspStatsLabel.TextColor3 = if effectiveStats.hasGreenBuff then COLOR_BUFF_GREEN else COLOR_TEXT_MAIN
+		end
 	else
 		local baseCd = if config.baseCooldownTicks > 0
 			then string.format("%.2fs", config.baseCooldownTicks * Constants.TICK_MS / 1000)
 			else "—"
-		inspStatsLabel.Text = string.format(
-			"CD: %s | DMG: %d%% (Stored — inactive)",
-			baseCd,
-			math.round((config.damageCoeff or 0) * 100)
-		)
-		inspStatsLabel.TextColor3 = COLOR_TEXT_MUTED
+		if tooltipDmgLbl ~= nil then
+			tooltipDmgLbl.Text = string.format("DMG %d%%", math.round((config.damageCoeff or 0) * 100))
+		end
+		if tooltipCdLbl ~= nil then
+			tooltipCdLbl.Text = "CD " .. baseCd
+		end
+		if tooltipHasteLbl ~= nil then
+			tooltipHasteLbl.Text = "HST +0%"
+		end
+		if tooltipCritLbl ~= nil then
+			tooltipCritLbl.Text = "CRT +0%"
+		end
+		if inspStatsLabel ~= nil then
+			inspStatsLabel.Text = "Stored — inactive during combat"
+			inspStatsLabel.TextColor3 = COLOR_TEXT_MUTED
+		end
 	end
 
-	local recipes = RecipeCatalog.getRecipesUsing(config.id)
-	if #recipes > 0 then
-		local r = recipes[1]
-		local partnerId = if r.ingredients[1] == config.id then r.ingredients[2] else r.ingredients[1]
-		inspRecipeLabel.Text =
-			string.format("Merge: + %s -> %s", ItemCatalog.get(partnerId).name, ItemCatalog.get(r.resultId).name)
-	else
-		inspRecipeLabel.Text = "Final Merged Item"
+	if inspRecipeLabel ~= nil then
+		local recipes = RecipeCatalog.getRecipesUsing(config.id)
+		if #recipes > 0 then
+			local r = recipes[1]
+			local partnerId = if r.ingredients[1] == config.id then r.ingredients[2] else r.ingredients[1]
+			inspRecipeLabel.Text =
+				string.format("Merge: + %s -> %s", ItemCatalog.get(partnerId).name, ItemCatalog.get(r.resultId).name)
+		else
+			inspRecipeLabel.Text = "Final Merged Item"
+		end
 	end
 end
 
@@ -1283,6 +1759,135 @@ function HeroBagPanel.OnShopLockActivated(cb: (slotIndex: number) -> ())
 	end
 end
 
+local function cancelTransitions()
+	transitionToken += 1
+	for i = 1, #activeTweens do
+		activeTweens[i]:Cancel()
+	end
+	table.clear(activeTweens)
+end
+
+local function tweenPos(
+	frame: Frame?,
+	target: UDim2,
+	duration: number,
+	style: Enum.EasingStyle,
+	dir: Enum.EasingDirection
+)
+	if frame == nil then
+		return
+	end
+	local tw = TweenService:Create(frame, TweenInfo.new(duration, style, dir), { Position = target })
+	table.insert(activeTweens, tw)
+	tw:Play()
+end
+
+function HeroBagPanel.ResetLayoutPositions()
+	cancelTransitions()
+	if stageFrameRef ~= nil then
+		stageFrameRef.Position = UDim2.fromOffset(0, INSP_Y)
+	end
+	if bagPanelRef ~= nil then
+		bagPanelRef.Position = UDim2.fromOffset(0, BAG_Y)
+	end
+	if itemsLayer ~= nil then
+		itemsLayer.Position = UDim2.fromOffset(0, 0)
+	end
+	if poolOverlayRef ~= nil then
+		poolOverlayRef.Position = UDim2.fromOffset(0, 0)
+	end
+	if shopFrameRef ~= nil then
+		shopFrameRef.Position = UDim2.fromOffset(0, SHOP_Y)
+	end
+	if footerFrameRef ~= nil then
+		footerFrameRef.Position = UDim2.fromOffset(0, FOOTER_Y)
+	end
+	if mergeBannerRef ~= nil then
+		mergeBannerRef.Visible = false
+	end
+end
+
+function HeroBagPanel.AnimateOutToBattle(onDone: () -> ())
+	if tooltipOverlay ~= nil then
+		tooltipOverlay.Visible = false
+	end
+	if mergeBannerRef ~= nil then
+		mergeBannerRef.Visible = false
+	end
+	HeroBagPanel.ResetLayoutPositions()
+	local myToken = transitionToken
+	local dur = 0.26
+	tweenPos(shopFrameRef, UDim2.fromOffset(0, 650), dur, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
+	tweenPos(footerFrameRef, UDim2.fromOffset(0, 760), dur, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
+	tweenPos(stageFrameRef, UDim2.fromOffset(0, 180), dur, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
+	tweenPos(bagPanelRef, UDim2.fromOffset(0, 440), dur, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
+	tweenPos(itemsLayer, UDim2.fromOffset(0, 440 - BAG_Y), dur, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
+	tweenPos(poolOverlayRef, UDim2.fromOffset(0, 440 - BAG_Y), dur, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
+
+	task.delay(dur + 0.01, function()
+		if transitionToken ~= myToken then
+			return
+		end
+		if rootFrame ~= nil then
+			rootFrame.Visible = false
+		end
+		HeroBagPanel.ResetLayoutPositions()
+		onDone()
+	end)
+end
+
+function HeroBagPanel.AnimateInFromBattle(mergedNames: { string }?)
+	cancelTransitions()
+	local myToken = transitionToken
+	if rootFrame ~= nil then
+		rootFrame.Visible = true
+	end
+	if tooltipOverlay ~= nil then
+		tooltipOverlay.Visible = false
+	end
+	if stageFrameRef ~= nil then
+		stageFrameRef.Position = UDim2.fromOffset(0, 180)
+	end
+	if bagPanelRef ~= nil then
+		bagPanelRef.Position = UDim2.fromOffset(0, 440)
+	end
+	if itemsLayer ~= nil then
+		itemsLayer.Position = UDim2.fromOffset(0, 440 - BAG_Y)
+	end
+	if poolOverlayRef ~= nil then
+		poolOverlayRef.Position = UDim2.fromOffset(0, 440 - BAG_Y)
+	end
+	if shopFrameRef ~= nil then
+		shopFrameRef.Position = UDim2.fromOffset(0, 650)
+	end
+	if footerFrameRef ~= nil then
+		footerFrameRef.Position = UDim2.fromOffset(0, 760)
+	end
+
+	local dur = 0.30
+	tweenPos(stageFrameRef, UDim2.fromOffset(0, INSP_Y), dur, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	tweenPos(bagPanelRef, UDim2.fromOffset(0, BAG_Y), dur, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	tweenPos(itemsLayer, UDim2.fromOffset(0, 0), dur, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	tweenPos(poolOverlayRef, UDim2.fromOffset(0, 0), dur, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	tweenPos(shopFrameRef, UDim2.fromOffset(0, SHOP_Y), dur, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	tweenPos(footerFrameRef, UDim2.fromOffset(0, FOOTER_Y), dur, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+
+	if mergedNames ~= nil and #mergedNames > 0 and mergeBannerRef ~= nil and mergeBannerLbl ~= nil then
+		mergeBannerLbl.Text = "★ MERGED: " .. table.concat(mergedNames, ", ")
+		mergeBannerRef.Visible = true
+		task.delay(1.4, function()
+			if transitionToken ~= myToken then
+				return
+			end
+			if mergeBannerRef ~= nil then
+				mergeBannerRef.Visible = false
+			end
+		end)
+	elseif mergeBannerRef ~= nil then
+		mergeBannerRef.Visible = false
+	end
+end
+
 function HeroBagPanel.SetVisible(visible: boolean)
 	if rootFrame ~= nil then
 		rootFrame.Visible = visible
@@ -1290,6 +1895,7 @@ function HeroBagPanel.SetVisible(visible: boolean)
 end
 
 function HeroBagPanel.Destroy()
+	cancelTransitions()
 	for i = 1, #connections do
 		connections[i]:Disconnect()
 	end
@@ -1301,6 +1907,14 @@ function HeroBagPanel.Destroy()
 		rootFrame:Destroy()
 	end
 	rootFrame = nil
+	stageFrameRef = nil
+	bagPanelRef = nil
+	shopFrameRef = nil
+	footerFrameRef = nil
+	poolOverlayRef = nil
+	mergeBannerRef = nil
+	mergeBannerLbl = nil
+	shopSellStroke = nil
 	itemsLayer = nil
 	storageStroke = nil
 	shopSellOverlay = nil

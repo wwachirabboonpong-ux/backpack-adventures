@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ProfileTypes = require(Shared.Types.ProfileTypes)
 local ProfileMigrations = require(Shared.Engine.ProfileMigrations)
+local HandoffSecurity = require(Shared.Engine.HandoffSecurity)
 local StaminaMath = require(Shared.Engine.StaminaMath)
 
 type PlayerProfile = ProfileTypes.PlayerProfile
@@ -22,6 +23,8 @@ export type RewardDelta = {
 	petTreats: number?,
 	bestChapter: number?,
 	bestRound: number?,
+	gemsSpent: number?,
+	energyRefund: number?,
 }
 
 local DATASTORE_NAME = "OvergearedHero_Profile_v3"
@@ -146,12 +149,14 @@ local function writeToStore(userId: number, profile: PlayerProfile, releaseLock:
 		return false
 	end
 	local nowSec = os.time()
+	local lockStolen = false
 	local ok, err = pcall(function()
 		(profileStore :: DataStore):UpdateAsync(getKey(userId), function(existing: any)
 			local wrapper = if typeof(existing) == "table" then existing else {}
 			local lock = wrapper._sessionLock
 			if typeof(lock) == "table" and lock.jobId ~= serverJobId then
 				-- Another server stole the session; abort write to prevent rollback
+				lockStolen = true
 				readOnlyFlags[userId] = true
 				return nil
 			end
@@ -165,12 +170,16 @@ local function writeToStore(userId: number, profile: PlayerProfile, releaseLock:
 			return wrapper
 		end)
 	end)
-	if ok then
+	if ok and not lockStolen then
 		dirtyFlags[userId] = false
 		lastSaveTimes[userId] = os.clock()
 		return true
 	end
-	warn(string.format("[ProfileManager] Save failed for %d: %s", userId, tostring(err)))
+	if lockStolen then
+		warn(string.format("[ProfileManager] Save aborted for %d: session lock stolen", userId))
+	else
+		warn(string.format("[ProfileManager] Save failed for %d: %s", userId, tostring(err)))
+	end
 	return false
 end
 
@@ -210,37 +219,9 @@ function ProfileManager.ApplyMatchRewardMessage(player: Player, matchId: string,
 	if profile == nil or readOnlyFlags[player.UserId] then
 		return false
 	end
-	if typeof(matchId) ~= "string" or matchId == "" then
-		return false
-	end
-	-- Idempotent FIFO Ring Buffer (max 50 matches)
-	local inserted =
-		ProfileMigrations.pushRingBuffer(profile.processedMatchIds, matchId, ProfileMigrations.MATCH_BUFFER_CAP)
-	if not inserted then
-		return false
-	end
-
-	if typeof(rewardDelta.coins) == "number" and rewardDelta.coins > 0 then
-		profile.coins += math.floor(rewardDelta.coins)
-	end
-	if typeof(rewardDelta.gems) == "number" and rewardDelta.gems > 0 then
-		profile.gems += math.floor(rewardDelta.gems)
-	end
-	if typeof(rewardDelta.enhanceStones) == "number" and rewardDelta.enhanceStones > 0 then
-		profile.enhanceStones += math.floor(rewardDelta.enhanceStones)
-	end
-	if typeof(rewardDelta.petTreats) == "number" and rewardDelta.petTreats > 0 then
-		profile.petTreats += math.floor(rewardDelta.petTreats)
-	end
-	if typeof(rewardDelta.bestChapter) == "number" and rewardDelta.bestChapter > profile.bestChapter then
-		profile.bestChapter = math.floor(rewardDelta.bestChapter)
-	end
-	if typeof(rewardDelta.bestRound) == "number" and rewardDelta.bestRound > profile.bestRound then
-		profile.bestRound = math.floor(rewardDelta.bestRound)
-	end
-
-	ProfileManager.SaveImmediate(player, true)
-	return true
+	return HandoffSecurity.applyMatchRewardTransactional(profile, matchId, rewardDelta, function()
+		return ProfileManager.SaveImmediate(player, true)
+	end)
 end
 
 function ProfileManager.ReleaseProfile(player: Player)

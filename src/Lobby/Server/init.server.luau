@@ -100,6 +100,7 @@ end
 
 local function onPlayerAdded(player: Player)
 	ProfileManager.LoadProfile(player)
+	EconomyService.SyncGamepasses(player)
 	local recovery = MatchHandoffService.CheckRecoveryOnJoin(player)
 	ArenaService.MintSnapshot(player)
 	SocialService.UpsertPlayerRanking(player)
@@ -145,7 +146,13 @@ lobbyActionEvent.OnServerEvent:Connect(function(player: Player, action: any, arg
 		end
 		sendState(player, nil)
 	elseif action == "StartRun" then
-		local _ok, msg = MatchHandoffService.StartRun(player, arg)
+		local ok, msg = MatchHandoffService.StartRun(player, arg)
+		if ok then
+			ModesService.AddRushPoints(player, "chapter_rush", 1)
+		end
+		sendState(player, msg)
+	elseif action == "ResumeRecoveryRun" then
+		local _ok, msg = MatchHandoffService.ResumeActiveRun(player)
 		sendState(player, msg)
 	elseif action == "AbandonRecoveryRun" then
 		local _ok, msg = MatchHandoffService.AbandonActiveRun(player)
@@ -188,6 +195,9 @@ lobbyActionEvent.OnServerEvent:Connect(function(player: Player, action: any, arg
 		sendState(player, res.message)
 	elseif action == "PullGacha" then
 		local res = EconomyService.PullGacha(player, arg)
+		if res.ok and arg == "pet_nest" then
+			ModesService.AddRushPoints(player, "pet_rush", 1)
+		end
 		sendState(player, res.message)
 	elseif action == "BuyBackpackTier" then
 		local res = EconomyService.BuyBackpackTier(player, arg)
@@ -207,6 +217,9 @@ lobbyActionEvent.OnServerEvent:Connect(function(player: Player, action: any, arg
 	-- Phase 5 routes
 	elseif action == "FightArena" then
 		local res = ArenaService.FightOpponent(player, arg)
+		if res.ok and string.sub(res.message, 1, 3) == "WIN" then
+			ModesService.AddRushPoints(player, "arena_rush", 1)
+		end
 		sendState(player, res.message)
 	elseif action == "BuyArenaShop" then
 		local res = ArenaService.BuyArenaShopItem(player, arg)
@@ -245,6 +258,9 @@ lobbyActionEvent.OnServerEvent:Connect(function(player: Player, action: any, arg
 		sendState(player, res.message)
 	elseif action == "PrayArtifact" then
 		local res = EndgameService.PrayArtifact(player, arg)
+		if res.ok then
+			ModesService.AddRushPoints(player, "artifact_rush", if typeof(arg) == "number" and arg >= 5 then 5 else 1)
+		end
 		SocialService.UpsertPlayerRanking(player)
 		sendState(player, res.message)
 	elseif action == "RestoreArtifact" then

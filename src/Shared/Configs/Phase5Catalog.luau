@@ -125,6 +125,8 @@ local RUSH_EVENTS: { RushEventDef } = table.freeze({
 	{ id = "arena_rush", name = "Arena Rush", sourceAction = "Win Arena fights" },
 	{ id = "tower_rush", name = "Tower Rush", sourceAction = "Clear Tower floors" },
 	{ id = "blessing_rush", name = "Blessing Rush", sourceAction = "Roll Dragon's Blessing" },
+	{ id = "chapter_rush", name = "Chapter Rush", sourceAction = "Play Chapter runs" },
+	{ id = "pet_rush", name = "Pet / Egg Rush", sourceAction = "Pull Pet Nest eggs" },
 }) :: any
 
 local RUSH_MILESTONES: { RushMilestoneDef } = table.freeze({
@@ -150,6 +152,24 @@ local RUSH_MILESTONES: { RushMilestoneDef } = table.freeze({
 		id = "blessing_rush_3",
 		rushId = "blessing_rush",
 		name = "Blessing Rush: 3 pts",
+		pointsRequired = 3,
+		gems = 60,
+		classGems = 10,
+		sealStones = 2,
+	},
+	{
+		id = "chapter_rush_3",
+		rushId = "chapter_rush",
+		name = "Chapter Rush: 3 pts",
+		pointsRequired = 3,
+		gems = 70,
+		classGems = 10,
+		sealStones = 1,
+	},
+	{
+		id = "pet_rush_3",
+		rushId = "pet_rush",
+		name = "Pet Rush: 3 pts",
 		pointsRequired = 3,
 		gems = 60,
 		classGems = 10,

@@ -1,17 +1,18 @@
 --!strict
--- In-Game Sub-Place Server entrypoint (Multi-Place Type B: Pooled Read-Only Server).
--- Hosts authoritative 12-Round RunSessionService with zero-trust validation & rate limiting.
+-- In-Game Sub-Place Server entrypoint (Multi-Place Type B: Read-Only Snapshot + Verified MatchToken).
+-- Enforces CharacterAutoLoads = false, passes real Lobby snapshot stats into RunSessionService,
+-- persists full checkpoints on disconnect (NEVER clearing ActiveRun on disconnect!),
+-- gates QA RestartRun to Studio only, and finalizes rewards back to Lobby via Reward Inbox.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
-local SimulationQueue = require(script.SimulationQueue)
-local RunSessionService = require(script.RunSessionService)
-local MatchTokenHandler = require(script.MatchTokenHandler)
-local AdminQAConsole = require(script.AdminQAConsole)
+local RunSessionService = require(script:WaitForChild("RunSessionService"))
+local MatchTokenHandler = require(script:WaitForChild("MatchTokenHandler"))
+local AdminQAConsole = require(script:WaitForChild("AdminQAConsole"))
 
 Players.CharacterAutoLoads = false
-SimulationQueue.Start()
 
 -- Ensure Remotes folder
 local remotes = ReplicatedStorage:FindFirstChild("Remotes") :: Folder?
@@ -37,7 +38,14 @@ local runStateSyncEvent = ensureRemoteEvent("RunStateSync")
 local battleReplayEvent = ensureRemoteEvent("BattleReplay")
 
 local lastActionTime: { [number]: number } = {}
-local MIN_ACTION_INTERVAL = 0.08
+local MIN_ACTION_INTERVAL = 0.05
+
+local function persistCheckpoint(player: Player)
+	local checkpoint = RunSessionService.ExportCheckpoint(player)
+	if checkpoint ~= nil then
+		MatchTokenHandler.SaveFullCheckpoint(player, checkpoint)
+	end
+end
 
 local function sendState(player: Player)
 	if player.Parent == nil then
@@ -46,21 +54,25 @@ local function sendState(player: Player)
 	local state = RunSessionService.GetClientState(player)
 	if state ~= nil then
 		runStateSyncEvent:FireClient(player, state)
-		MatchTokenHandler.SaveActiveRun(player, state.round, state.hearts, state.gold, state.rerollCount)
+		if state.phase == "Prep" or state.phase == "Battle" then
+			persistCheckpoint(player)
+		end
 	end
 end
 
 local function initPlayerRun(player: Player)
-	local ok, _snapshot = MatchTokenHandler.VerifyAndConsume(player)
+	local ok, snapshot = MatchTokenHandler.VerifyAndConsume(player)
 	if not ok then
 		player:Kick("Invalid or expired match token. Please start from Lobby.")
 		return
 	end
-	RunSessionService.StartNewRun(player)
+	RunSessionService.StartNewRun(player, snapshot)
 	AdminQAConsole.BindPlayer(player, {
 		giveItem = RunSessionService.AdminGiveItem,
 		setGold = RunSessionService.AdminSetGold,
 		skipRound = RunSessionService.AdminSkipRound,
+		setPetEnergy = RunSessionService.AdminSetPetEnergy,
+		setHearts = RunSessionService.AdminSetHearts,
 		onSync = sendState,
 	})
 	sendState(player)
@@ -69,12 +81,26 @@ end
 Players.PlayerAdded:Connect(initPlayerRun)
 
 Players.PlayerRemoving:Connect(function(player: Player)
+	local session = RunSessionService.GetSession(player)
+	if session ~= nil then
+		if session.phase == "Victory" or session.phase == "Defeat" then
+			MatchTokenHandler.FinalizeRunAndReturn(player, session.phase, session.round, session.reviveGemsSpent)
+		else
+			-- Disconnect mid-run: preserve full ActiveRunState checkpoint in MemoryStore for Resume!
+			persistCheckpoint(player)
+			MatchTokenHandler.ReleaseInMemoryOnly(player)
+		end
+	else
+		MatchTokenHandler.ReleaseInMemoryOnly(player)
+	end
 	RunSessionService.RemoveSession(player)
-	MatchTokenHandler.ClearActiveRun(player)
 	lastActionTime[player.UserId] = nil
 end)
 
 game:BindToClose(function()
+	for _, player in Players:GetPlayers() do
+		persistCheckpoint(player)
+	end
 	MatchTokenHandler.PersistAllOnClose()
 end)
 
@@ -98,12 +124,25 @@ runActionEvent.OnServerEvent:Connect(function(player: Player, action: any, arg: 
 
 	if action == "RequestState" then
 		if RunSessionService.GetSession(player) == nil then
-			RunSessionService.StartNewRun(player)
+			initPlayerRun(player)
+			return
 		end
 		sendState(player)
 	elseif action == "RestartRun" then
-		RunSessionService.StartNewRun(player)
-		sendState(player)
+		if RunService:IsStudio() then
+			RunSessionService.StartNewRun(player, MatchTokenHandler.GetVerifiedSnapshot(player))
+			sendState(player)
+		else
+			local session = RunSessionService.GetSession(player)
+			if session ~= nil and (session.phase == "Victory" or session.phase == "Defeat") then
+				MatchTokenHandler.FinalizeRunAndReturn(player, session.phase, session.round, session.reviveGemsSpent)
+			end
+		end
+	elseif action == "AbandonRun" then
+		local session = RunSessionService.GetSession(player)
+		if session ~= nil then
+			MatchTokenHandler.FinalizeRunAndReturn(player, "Abandon", session.round, session.reviveGemsSpent)
+		end
 	elseif action == "ReviveRun" then
 		RunSessionService.ReviveRun(player)
 		sendState(player)
@@ -134,6 +173,16 @@ runActionEvent.OnServerEvent:Connect(function(player: Player, action: any, arg: 
 				battleReplayEvent:FireClient(player, replayPayload)
 				if nextState ~= nil then
 					runStateSyncEvent:FireClient(player, nextState)
+					if nextState.phase == "Prep" then
+						persistCheckpoint(player)
+					elseif nextState.phase == "Victory" then
+						MatchTokenHandler.FinalizeRunAndReturn(
+							player,
+							"Victory",
+							nextState.round,
+							nextState.reviveGemsSpent or 0
+						)
+					end
 				end
 			end
 		end)
@@ -143,4 +192,4 @@ runActionEvent.OnServerEvent:Connect(function(player: Player, action: any, arg: 
 	end
 end)
 
-print("[SubPlaceServer] Initialized Phase 4 (Type B MatchToken + ActiveRunKey + BindToClose)")
+print("[SubPlaceServer] Initialized Type B Hardened (Snapshot Stats + Checkpoints + Entitlements + Reward Inbox)")

@@ -4,6 +4,7 @@
 -- Drag-to-Sell (ActualPaidPrice anti-arbitrage), Pet Mimic Instant Merge, and Deferred Merge.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Constants = require(Shared.Constants)
@@ -15,8 +16,10 @@ local MergeEngine = require(Shared.Engine.MergeEngine)
 local DeterministicRng = require(Shared.Engine.DeterministicRng)
 local BoardCompiler = require(Shared.Engine.BoardCompiler)
 local CombatSimulator = require(Shared.Engine.CombatSimulator)
+local HandoffSecurity = require(Shared.Engine.HandoffSecurity)
 local ItemSchema = require(Shared.Types.ItemSchema)
 local CombatTypes = require(Shared.Types.CombatTypes)
+local ProfileTypes = require(Shared.Types.ProfileTypes)
 local SimulationQueue = require(script.Parent.SimulationQueue)
 local AnalyticsHelper = require(script.Parent.AnalyticsHelper)
 
@@ -36,6 +39,7 @@ export type ShopSlot = {
 
 export type RunSession = {
 	userId: number,
+	matchToken: string,
 	chapterId: number,
 	round: number,
 	hearts: number,
@@ -45,14 +49,25 @@ export type RunSession = {
 	petEnergyMax: number,
 	phase: "Prep" | "Battle" | "Victory" | "Defeat",
 	reviveUsed: boolean,
+	reviveGemsSpent: number,
+	gemsAvailable: number,
+	isPractice: boolean,
+	speed3xUnlocked: boolean,
+	baseMaxHp: number,
+	baseTotalAtk: number,
+	baseInitialBlock: number,
+	bonusCritChance: number,
 	firstMergeLogged: boolean,
 	tierId: BackpackTierId,
+	unlockedTierId: BackpackTierId,
 	items: { ItemInstance },
 	shopSlots: { ShopSlot },
 	discoveredIds: { [string]: boolean },
 	lastPlacedUid: string?,
 	lastMergeNotice: string?,
+	lastMergedNames: { string },
 	nextUidCounter: number,
+	rngSeed: number,
 	rng: DeterministicRng.Rng,
 }
 
@@ -191,11 +206,17 @@ local function markDiscovered(session: RunSession, configId: string)
 	session.discoveredIds[configId] = true
 end
 
-function RunSessionService.StartNewRun(player: Player): RunSession
+function RunSessionService.StartNewRun(player: Player, snapshot: ProfileTypes.MatchSnapshot?): RunSession
 	local seed = bit32.bxor(math.floor(os.clock() * 100000), player.UserId + math.random(1, 99999))
+	local unlockedTier: BackpackTierId = "Base"
+	if snapshot ~= nil and isValidTierId(snapshot.backpackTier) then
+		unlockedTier = snapshot.backpackTier :: BackpackTierId
+	end
+	local defaultGems = if RunService:IsStudio() then 500 else 0
 	local session: RunSession = {
 		userId = player.UserId,
-		chapterId = Chapter1Config.ChapterId,
+		matchToken = if snapshot ~= nil then snapshot.token else ("solo_" .. tostring(player.UserId)),
+		chapterId = if snapshot ~= nil then snapshot.chapterId else Chapter1Config.ChapterId,
 		round = 1,
 		hearts = 3,
 		gold = 8,
@@ -204,16 +225,75 @@ function RunSessionService.StartNewRun(player: Player): RunSession
 		petEnergyMax = 5,
 		phase = "Prep",
 		reviveUsed = false,
+		reviveGemsSpent = 0,
+		gemsAvailable = if snapshot ~= nil and typeof(snapshot.gemsBalance) == "number"
+			then math.max(0, math.floor(snapshot.gemsBalance))
+			else defaultGems,
+		isPractice = snapshot ~= nil and snapshot.isPractice == true,
+		speed3xUnlocked = snapshot ~= nil and snapshot.speed3xUnlocked == true,
+		baseMaxHp = if snapshot ~= nil and typeof(snapshot.baseMaxHp) == "number"
+			then math.max(100, math.round(snapshot.baseMaxHp))
+			else 1800,
+		baseTotalAtk = if snapshot ~= nil and typeof(snapshot.baseTotalAtk) == "number"
+			then math.max(10, math.round(snapshot.baseTotalAtk))
+			else 120,
+		baseInitialBlock = if snapshot ~= nil and typeof(snapshot.baseInitialBlock) == "number"
+			then math.max(0, math.round(snapshot.baseInitialBlock))
+			else 150,
+		bonusCritChance = if snapshot ~= nil and typeof(snapshot.bonusCritChance) == "number"
+			then snapshot.bonusCritChance
+			else 0.08,
 		firstMergeLogged = false,
-		tierId = "Base",
+		tierId = unlockedTier,
+		unlockedTierId = unlockedTier,
 		items = {},
 		shopSlots = {},
 		discoveredIds = {},
 		lastPlacedUid = nil,
 		lastMergeNotice = nil,
+		lastMergedNames = {},
 		nextUidCounter = 0,
+		rngSeed = seed,
 		rng = DeterministicRng.new(seed),
 	}
+
+	-- Restore full ActiveRunState checkpoint on disconnect-resume (0 Energy re-charge)
+	if snapshot ~= nil and snapshot.isResume and snapshot.resumeState ~= nil then
+		local rs = snapshot.resumeState
+		session.round = math.clamp(math.floor(rs.round or 1), 1, Chapter1Config.TotalRounds)
+		session.hearts = math.clamp(math.floor(rs.hearts or 3), 1, 3)
+		session.gold = math.max(0, math.floor(rs.gold or 8))
+		session.rerollCount = math.max(0, math.floor(rs.rerollCount or 0))
+		session.petEnergy = math.clamp(math.floor(rs.petEnergy or 5), 0, session.petEnergyMax)
+		session.reviveUsed = rs.reviveUsed == true
+		session.reviveGemsSpent = math.max(0, math.floor(rs.reviveGemsSpent or 0))
+		if typeof(rs.tierId) == "string" and isValidTierId(rs.tierId) then
+			if HandoffSecurity.isTierAllowed(rs.tierId, session.unlockedTierId, RunService:IsStudio()) then
+				session.tierId = rs.tierId :: BackpackTierId
+			end
+		end
+		if typeof(rs.rngState) == "number" then
+			session.rngSeed = math.floor(rs.rngState)
+			session.rng = DeterministicRng.new(session.rngSeed)
+		end
+		if typeof(rs.items) == "table" and #rs.items > 0 then
+			session.items = rs.items :: { ItemInstance }
+			session.nextUidCounter = #session.items + 10
+		end
+		if typeof(rs.discoveredIds) == "table" then
+			for i = 1, #rs.discoveredIds do
+				session.discoveredIds[rs.discoveredIds[i]] = true
+			end
+		end
+		if typeof(rs.shopSlots) == "table" and #rs.shopSlots == 4 then
+			session.shopSlots = rs.shopSlots :: { ShopSlot }
+		else
+			rollShop(session, true)
+		end
+		session.lastMergeNotice = string.format("Resumed Round %d", session.round)
+		sessions[player.UserId] = session
+		return session
+	end
 
 	-- Starter loadout inside Base 24 (includes Club + Iron Fang ready to preview & Merge!)
 	local starterSpec = {
@@ -288,6 +368,10 @@ function RunSessionService.GetClientState(player: Player): any
 		petEnergyMax = session.petEnergyMax,
 		phase = session.phase,
 		reviveUsed = session.reviveUsed,
+		reviveGemsSpent = session.reviveGemsSpent,
+		gemsAvailable = session.gemsAvailable,
+		isPractice = session.isPractice,
+		speed3xUnlocked = session.speed3xUnlocked,
 		tierId = session.tierId,
 		items = session.items,
 		shopSlots = session.shopSlots,
@@ -295,6 +379,7 @@ function RunSessionService.GetClientState(player: Player): any
 		lockedPairs = lockedPairs,
 		discoveredIds = discoveredList,
 		lastMergeNotice = session.lastMergeNotice,
+		lastMergedNames = session.lastMergedNames,
 	}
 end
 
@@ -375,6 +460,7 @@ function RunSessionService.SyncBoard(player: Player, rawItems: any): (boolean, s
 
 	session.items = updated
 	session.lastMergeNotice = nil
+	session.lastMergedNames = {}
 	return true, nil
 end
 
@@ -476,6 +562,7 @@ function RunSessionService.BuyShopSlot(player: Player, arg: any): (boolean, stri
 	markDiscovered(session, slot.configId)
 	session.lastPlacedUid = newUid
 	session.lastMergeNotice = nil
+	session.lastMergedNames = {}
 	return true, nil
 end
 
@@ -508,6 +595,7 @@ function RunSessionService.RerollShop(player: Player): (boolean, string?)
 	session.rerollCount += 1
 	rollShop(session, false)
 	session.lastMergeNotice = nil
+	session.lastMergedNames = {}
 	return true, nil
 end
 
@@ -527,6 +615,7 @@ function RunSessionService.SellItem(player: Player, uid: any): (boolean, string?
 			table.remove(session.items, i)
 			session.gold += sellValue
 			session.lastMergeNotice = string.format("Sold +%dG", sellValue)
+			session.lastMergedNames = {}
 			return true, nil
 		end
 	end
@@ -569,13 +658,20 @@ function RunSessionService.ReviveRun(player: Player): (boolean, string?)
 	if session == nil then
 		return false, "No session"
 	end
-	if session.phase ~= "Defeat" or session.reviveUsed then
+	if session.phase ~= "Defeat" then
 		return false, "Revive unavailable"
 	end
+	local canAfford, err = HandoffSecurity.canAffordRevive(session.gemsAvailable, session.reviveUsed)
+	if not canAfford then
+		session.lastMergeNotice = err or "Revive unavailable"
+		return false, err
+	end
+	session.gemsAvailable -= HandoffSecurity.REVIVE_GEM_COST
+	session.reviveGemsSpent += HandoffSecurity.REVIVE_GEM_COST
 	session.reviveUsed = true
 	session.hearts = 1
 	session.phase = "Prep"
-	session.lastMergeNotice = "Revived (+1 Heart)!"
+	session.lastMergeNotice = string.format("Revived (-%d Gems, +1 Heart)!", HandoffSecurity.REVIVE_GEM_COST)
 	return true, nil
 end
 
@@ -632,6 +728,33 @@ function RunSessionService.AdminSkipRound(player: Player, targetRound: number): 
 	session.phase = "Prep"
 	rollShop(session, true)
 	session.lastMergeNotice = "[QA] Skipped to Round " .. tostring(targetRound)
+	session.lastMergedNames = {}
+	return true, nil
+end
+
+function RunSessionService.AdminSetPetEnergy(player: Player, amount: number): (boolean, string?)
+	local session = sessions[player.UserId]
+	if session == nil then
+		return false, "No session"
+	end
+	if not isFiniteInt(amount) then
+		return false, "Invalid amount"
+	end
+	session.petEnergy = math.clamp(amount, 0, session.petEnergyMax)
+	session.lastMergeNotice = string.format("[QA] Pet Energy = %d/%d", session.petEnergy, session.petEnergyMax)
+	return true, nil
+end
+
+function RunSessionService.AdminSetHearts(player: Player, amount: number): (boolean, string?)
+	local session = sessions[player.UserId]
+	if session == nil then
+		return false, "No session"
+	end
+	if not isFiniteInt(amount) then
+		return false, "Invalid amount"
+	end
+	session.hearts = math.clamp(amount, 1, 3)
+	session.lastMergeNotice = string.format("[QA] Hearts = %d", session.hearts)
 	return true, nil
 end
 
@@ -643,10 +766,46 @@ function RunSessionService.SetTier(player: Player, tierId: any): (boolean, strin
 	if not isValidTierId(tierId) then
 		return false, "Invalid tierId"
 	end
+	if not HandoffSecurity.isTierAllowed(tierId, session.unlockedTierId, RunService:IsStudio()) then
+		session.lastMergeNotice = "Backpack tier locked"
+		return false, "Backpack tier not unlocked"
+	end
 	BackpackTiers.getTier(tierId)
 	session.tierId = tierId :: BackpackTierId
 	relocateLockedItems(session)
 	return true, nil
+end
+
+function RunSessionService.ExportCheckpoint(player: Player): ProfileTypes.ActiveRunState?
+	local session = sessions[player.UserId]
+	if session == nil then
+		return nil
+	end
+	local discList: { string } = {}
+	for i = 1, #ItemCatalog.Order do
+		local id = ItemCatalog.Order[i]
+		if session.discoveredIds[id] then
+			table.insert(discList, id)
+		end
+	end
+	return {
+		matchId = session.matchToken,
+		userId = session.userId,
+		chapterId = session.chapterId,
+		round = session.round,
+		hearts = session.hearts,
+		gold = session.gold,
+		rerollCount = session.rerollCount,
+		tierId = session.tierId,
+		petEnergy = session.petEnergy,
+		reviveUsed = session.reviveUsed,
+		reviveGemsSpent = session.reviveGemsSpent,
+		rngState = bit32.bxor(session.rngSeed, session.round * 7919 + session.rerollCount * 101),
+		items = session.items,
+		shopSlots = session.shopSlots,
+		discoveredIds = discList,
+		updatedAt = os.time(),
+	}
 end
 
 function RunSessionService.RequestBattle(
@@ -684,10 +843,10 @@ function RunSessionService.RequestBattle(
 
 	SimulationQueue.Enqueue(function()
 		local playerStats: CombatantStats = {
-			maxHp = 1800 + (roundSnapshot - 1) * 260,
-			totalAtk = 120 + (roundSnapshot - 1) * 18,
-			initialBlock = 150 + (roundSnapshot - 1) * 25,
-			bonusCritChance = 0.08,
+			maxHp = session.baseMaxHp + (roundSnapshot - 1) * 260,
+			totalAtk = session.baseTotalAtk + (roundSnapshot - 1) * 18,
+			initialBlock = session.baseInitialBlock + (roundSnapshot - 1) * 25,
+			bonusCritChance = session.bonusCritChance,
 			bonusCritDmg = 0,
 			dmgReduction = 0,
 			additionalDmg = 0,
@@ -732,9 +891,19 @@ function RunSessionService.RequestBattle(
 			end
 		)
 		session.items = mergeRes.items
-		for i = 1, #session.items do
-			markDiscovered(session, session.items[i].configId)
+		local createdLookup: { [string]: boolean } = {}
+		for i = 1, #mergeRes.createdUids do
+			createdLookup[mergeRes.createdUids[i]] = true
 		end
+		local mergedNames: { string } = {}
+		for i = 1, #session.items do
+			local it = session.items[i]
+			markDiscovered(session, it.configId)
+			if createdLookup[it.uid] then
+				table.insert(mergedNames, ItemCatalog.get(it.configId).name)
+			end
+		end
+		session.lastMergedNames = mergedNames
 
 		local mergeNotice = if mergeRes.mergedCount > 0
 			then string.format("Merged x%d after battle!", mergeRes.mergedCount)

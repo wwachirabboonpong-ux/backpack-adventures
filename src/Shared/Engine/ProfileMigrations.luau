@@ -42,6 +42,7 @@ function ProfileMigrations.createDefaultProfile(nowSec: number): PlayerProfile
 		energyUpdatedAt = nowSec,
 		monthlyCardExpiresAt = 0,
 		lifetimeVipOwned = false,
+		chapterFundOwned = false,
 		speed3xUnlocked = false,
 		bestChapter = 1,
 		bestRound = 1,
@@ -292,6 +293,9 @@ function ProfileMigrations.migrate(rawProfile: any, nowSec: number): PlayerProfi
 
 	-- Final safety backfill for any missing optional field
 	fillMissing(p, defaults :: any)
+	if p.chapterFundOwned == nil then
+		p.chapterFundOwned = false
+	end
 	p.schemaVersion = ProfileMigrations.CURRENT_SCHEMA_VERSION
 
 	-- Trim ring buffers if corrupted/oversized

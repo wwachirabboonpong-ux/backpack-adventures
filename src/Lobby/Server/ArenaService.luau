@@ -10,9 +10,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ItemCatalog = require(Shared.Configs.ItemCatalog)
+local MetaCatalog = require(Shared.Configs.MetaCatalog)
 local Phase5Catalog = require(Shared.Configs.Phase5Catalog)
 local BoardCompiler = require(Shared.Engine.BoardCompiler)
 local CombatSimulator = require(Shared.Engine.CombatSimulator)
+local HandoffSecurity = require(Shared.Engine.HandoffSecurity)
 local Phase5Engine = require(Shared.Engine.Phase5Engine)
 local StaminaMath = require(Shared.Engine.StaminaMath)
 local ProfileTypes = require(Shared.Types.ProfileTypes)
@@ -48,39 +50,9 @@ local function bucketKeyForRating(rating: number): string
 	return "bucket_" .. tostring(band)
 end
 
-local function makeStandardLoadout(prefix: string): { ItemInstance }
-	return {
-		{
-			uid = prefix .. "_sw",
-			configId = "wooden_sword",
-			gridCol = 2,
-			gridRow = 2,
-			rotation = 0,
-			actualPaidPrice = 3,
-			isPermanentGear = false,
-			inHoldingTray = false,
-		},
-		{
-			uid = prefix .. "_bk",
-			configId = "buckler",
-			gridCol = 3,
-			gridRow = 2,
-			rotation = 0,
-			actualPaidPrice = 3,
-			isPermanentGear = false,
-			inHoldingTray = false,
-		},
-		{
-			uid = prefix .. "_wh",
-			configId = "whetstone",
-			gridCol = 2,
-			gridRow = 4,
-			rotation = 0,
-			actualPaidPrice = 2,
-			isPermanentGear = false,
-			inHoldingTray = false,
-		},
-	}
+local function classForHero(heroId: string): string
+	local def = MetaCatalog.HeroById[heroId]
+	return if def ~= nil then def.heroClass else "Warrior"
 end
 
 local function buildSeededOpponents(): { ArenaSnapshot }
@@ -106,22 +78,26 @@ local function buildSeededOpponents(): { ArenaSnapshot }
 	local list: { ArenaSnapshot } = {}
 	local now = os.time()
 	for i = 1, #names do
+		local heroId = heroes[((i - 1) % #heroes) + 1]
 		local rating = 900 + i * 22
 		local maxHp = 950 + i * 95
 		local totalAtk = 72 + i * 9
 		local initialBlock = 70 + i * 16
 		local cp = math.round(0.45 * maxHp + 2.8 * totalAtk + 0.60 * initialBlock)
+		local tierId = if i >= 12 then "Rare" else "Base"
+		local items = HandoffSecurity.buildClassArenaLoadout(classForHero(heroId), i >= 8, "seed_" .. tostring(i))
 		table.insert(list, {
 			snapshotId = "seed_snap_" .. tostring(i),
 			userId = 9000000 + i,
 			displayName = names[i],
-			heroId = heroes[((i - 1) % #heroes) + 1],
+			heroId = heroId,
 			rating = rating,
 			cp = cp,
 			maxHp = maxHp,
 			totalAtk = totalAtk,
 			initialBlock = initialBlock,
-			tierId = "Base",
+			tierId = tierId,
+			items = items,
 			updatedAt = now,
 		})
 	end
@@ -165,6 +141,7 @@ function ArenaService.MintSnapshot(player: Player): ArenaSnapshot?
 	local stats = StaminaMath.computeMetaStats(profile)
 	local preset = profile.presets[profile.activePresetIndex] or profile.presets[1]
 	local heroId = if preset ~= nil then preset.heroId else "fighter"
+	local pItems, pTierId = HandoffSecurity.buildArenaLoadoutForProfile(profile, "sn_" .. tostring(player.UserId))
 
 	local snap: ArenaSnapshot = {
 		snapshotId = string.format("sn_%d_%d", player.UserId, os.time()),
@@ -176,7 +153,8 @@ function ArenaService.MintSnapshot(player: Player): ArenaSnapshot?
 		maxHp = stats.maxHp,
 		totalAtk = stats.totalAtk,
 		initialBlock = stats.initialBlock,
-		tierId = "Base",
+		tierId = pTierId,
+		items = pItems,
 		updatedAt = os.time(),
 	}
 
@@ -297,22 +275,27 @@ function ArenaService.FightOpponent(player: Player, snapshotId: any): ActionResu
 		finalDmgMult = 1,
 	}
 
+	local pItems, pTierId = HandoffSecurity.buildArenaLoadoutForProfile(profile, "pa")
+	local eItems: { ItemInstance } = if typeof(opp.items) == "table" and #(opp.items :: any) > 0
+		then opp.items :: { ItemInstance }
+		else HandoffSecurity.buildClassArenaLoadout(classForHero(opp.heroId), opp.rating >= 1050, "ea")
+
 	local pState = BoardCompiler.compile({
 		id = player.Name,
 		isPlayer = true,
 		stats = pStats,
-		items = makeStandardLoadout("pa"),
+		items = pItems,
 		configs = ItemCatalog.ById,
-		tierId = "Base",
+		tierId = pTierId :: any,
 		isEnemyGrid = false,
 	})
 	local eState = BoardCompiler.compile({
 		id = opp.displayName,
 		isPlayer = false,
 		stats = eStats,
-		items = makeStandardLoadout("ea"),
+		items = eItems,
 		configs = ItemCatalog.ById,
-		tierId = "Base",
+		tierId = (opp.tierId or "Base") :: any,
 		isEnemyGrid = true,
 	})
 
@@ -328,10 +311,6 @@ function ArenaService.FightOpponent(player: Player, snapshotId: any): ActionResu
 	profile.arenaRating = math.max(0, profile.arenaRating + eloDelta)
 	local tokenGain = if didWin then 35 else 15
 	profile.arenaTokens += tokenGain
-
-	if didWin then
-		profile.rushPoints.arena_rush = (profile.rushPoints.arena_rush or 0) + 1
-	end
 
 	ArenaService.MintSnapshot(player)
 	ProfileManager.SaveImmediate(player, false)

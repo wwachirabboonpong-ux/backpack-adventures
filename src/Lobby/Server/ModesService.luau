@@ -178,7 +178,7 @@ function ModesService.ChallengeTowerFloor(player: Player): ActionResult
 		profile.towerTickets += reward.bonusTickets
 		profile.holyFire += 1
 	end
-	profile.rushPoints.tower_rush = (profile.rushPoints.tower_rush or 0) + 1
+	ModesService.AddRushPoints(player, "tower_rush", 1)
 	Phase6Engine.advanceSkinQuest(profile, "skin_blood_knight", 1)
 
 	ProfileManager.SaveImmediate(player, false)
@@ -391,7 +391,7 @@ function ModesService.RollBlessing(player: Player): ActionResult
 		return math.random()
 	end)
 	if ok then
-		profile.rushPoints.blessing_rush = (profile.rushPoints.blessing_rush or 0) + 1
+		ModesService.AddRushPoints(player, "blessing_rush", 1)
 		ProfileManager.SaveImmediate(player, false)
 	end
 	return { ok = ok, message = msg }

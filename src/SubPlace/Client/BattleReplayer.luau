@@ -1,9 +1,11 @@
 --!strict
 -- Dual-Bag BattleReplayer (Virtual 360x640, Battle Cell 24x24) with Frame Batching.
--- Top 36 + EnemyBag 144 (6x5) + ArenaStage 226 + ControlStrip 34 + HeroBag 200 (8x6 + Live Buff Tray) = 640 px.
+-- Seamless slide-in / advance transitions, matching pixel silhouettes, projectile pool,
+-- per-item cooldown sweeps, enemy status column, and ref-accurate 3-tab Post-Battle Stats Modal.
 -- NO UIGridLayout, NO CanvasGroup, Zero Instance Churn during battle playback.
 
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -14,6 +16,7 @@ local GridMath = require(Shared.Engine.GridMath)
 local EventLogCodec = require(Shared.Engine.EventLogCodec)
 local ItemSchema = require(Shared.Types.ItemSchema)
 local CombatTypes = require(Shared.Types.CombatTypes)
+local UITheme = require(Shared.UI.UITheme)
 
 local FloatingTextPool = require(script.Parent.FloatingTextPool)
 local ItemFlashPool = require(script.Parent.ItemFlashPool)
@@ -34,7 +37,51 @@ export type BattlePayload = {
 	enemyCP: number,
 	enemyItems: { ItemInstance },
 	maxTicks: number,
+	round: number?,
 }
+
+type ItemReplayVisual = {
+	slotIdx: number,
+	configId: string,
+	name: string,
+	tag: string,
+	color: Color3,
+	baseCdTicks: number,
+	lastFireTick: number,
+	cdOverlay: Frame,
+	primaryStroke: UIStroke?,
+	pulseTimer: number,
+}
+
+type ProjectileEntry = {
+	frame: Frame,
+	active: boolean,
+	t: number,
+	dur: number,
+	fromPos: Vector2,
+	toPos: Vector2,
+}
+
+type StatRowUI = {
+	row: Frame,
+	badge: Frame,
+	badgeLbl: TextLabel,
+	nameLbl: TextLabel,
+	valLbl: TextLabel,
+	barFill: Frame,
+	actLbl: TextLabel,
+	pctLbl: TextLabel,
+}
+
+type StatEntry = {
+	tag: string,
+	name: string,
+	color: Color3,
+	value: number,
+	acts: number,
+}
+
+type StatsTab = "Attack" | "Defense" | "Taken"
 
 local function hexToColor3(hex: string): Color3
 	local clean = string.gsub(hex, "#", "")
@@ -82,7 +129,13 @@ local COLOR_LOCKED_BORDER = Color3.fromRGB(28, 22, 44)
 local COLOR_UNLOCKED = COLOR_UNLOCKED_CELL
 local COLOR_LOCKED = COLOR_LOCKED_CELL
 
+local PLAYER_CARD_BASE_X = 38
+local PLAYER_CARD_BASE_Y = 42
+local ENEMY_CARD_BASE_X = 222
+local ENEMY_CARD_BASE_Y = 42
+
 local EventType = EventLogCodec.EventType
+local TOTAL_CHAPTER_ROUNDS = 12
 
 local function formatNumber(n: number): string
 	local v = math.max(0, math.round(n))
@@ -113,6 +166,7 @@ local function makeLabel(
 	lbl.TextColor3 = color
 	lbl.TextXAlignment = alignX or Enum.TextXAlignment.Left
 	lbl.TextYAlignment = Enum.TextYAlignment.Center
+	lbl.TextTruncate = Enum.TextTruncate.AtEnd
 	lbl.Text = text
 	lbl.Parent = parent
 	return lbl
@@ -127,7 +181,7 @@ local function makeBox(
 	stroke: Color3,
 	thickness: number,
 	zIndex: number
-): Frame
+): (Frame, UIStroke)
 	local f = Instance.new("Frame")
 	f.Name = name
 	f.Position = pos
@@ -140,15 +194,21 @@ local function makeBox(
 	local s = Instance.new("UIStroke")
 	s.Color = stroke
 	s.Thickness = thickness
+	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	s.Parent = f
-	return f
+	return f, s
 end
 
 local BattleReplayer = {}
 
 local rootFrame: Frame? = nil
+local enemyPanelRef: Frame? = nil
+local arenaRef: Frame? = nil
+local ctrlStripRef: Frame? = nil
+local heroPanelRef: Frame? = nil
 local enemyItemsLayer: Frame? = nil
 local heroItemsLayer: Frame? = nil
+local topRoundLbl: TextLabel? = nil
 local heroGridCells: { Frame } = {}
 local heroGridStrokes: { UIStroke } = {}
 
@@ -164,23 +224,43 @@ local playerBlockLbl: TextLabel? = nil
 local enemyBlockLbl: TextLabel? = nil
 local playerCard: Frame? = nil
 local enemyCard: Frame? = nil
+local playerHitFlash: Frame? = nil
+local enemyHitFlash: Frame? = nil
+local enemyTombstone: Frame? = nil
+local berserkGlowFrame: Frame? = nil
+local calloutBanner: Frame? = nil
+local calloutLbl: TextLabel? = nil
 local timerLbl: TextLabel? = nil
 local buffListLbl: TextLabel? = nil
+local enemyStatusLbl: TextLabel? = nil
 
 local pauseBtn: TextButton? = nil
 local speed1Btn: TextButton? = nil
 local speed2Btn: TextButton? = nil
 local speed3Btn: TextButton? = nil
 
+local viewBagBtn: TextButton? = nil
 local resultBanner: Frame? = nil
+local resultHeaderLbl: TextLabel? = nil
 local resultTitleLbl: TextLabel? = nil
 local resultSubLbl: TextLabel? = nil
+local mapNodes: { Frame } = {}
+local mapNodeStrokes: { UIStroke } = {}
+local statsTabBtns: { [StatsTab]: TextButton } = {}
+local statRows: { StatRowUI } = {}
+local activeStatsTab: StatsTab = "Attack"
 
+local projectiles: { ProjectileEntry } = {}
+local playerItemVisuals: { [number]: ItemReplayVisual } = {}
+local enemyItemVisuals: { [number]: ItemReplayVisual } = {}
+
+local activeTweens: { Tween } = {}
+local transitionToken = 0
 local renderConn: RBXScriptConnection? = nil
 local connections: { RBXScriptConnection } = {}
 
 -- Speed selection matching screenshots/20: || (Pause), ▶ (1x), > (2x), 🔒 (3x locked until Gamepass)
-local activeSpeed = 1 -- 1, 2, or 3
+local activeSpeed = 1
 local speed3xUnlocked = false
 
 -- Live replay state
@@ -191,17 +271,77 @@ local currentTickFloat = 0
 local eventCursor = 1
 local isPaused = false
 local isFinished = false
+local exitingToPrep = false
+local introTimer = 0
+local postWinDelay = 0
+local waitingForResult = false
 local shakeTimer = 0
+local playerLungeTimer = 0
+local enemyLungeTimer = 0
+local playerHitFlashTimer = 0
+local enemyHitFlashTimer = 0
+local berserkActive = false
 local playerHp = 1
 local enemyHp = 1
 local playerBlock = 0
 local enemyBlock = 0
-local playerBleedLock = 0 -- 0..0.8 locked portion from right edge of HP bar
+local playerBleedLock = 0
 local enemyBleedLock = 0
 local playerStatuses: { [string]: number } = {}
 local enemyStatuses: { [string]: number } = {}
 local playerSlotPos: { [number]: Vector2 } = {}
 local enemySlotPos: { [number]: Vector2 } = {}
+
+-- Combat breakdown stats per slot
+local playerDamageBySlot: { [number]: number } = {}
+local playerDefenseBySlot: { [number]: number } = {}
+local playerActBySlot: { [number]: number } = {}
+local enemyDamageBySlot: { [number]: number } = {}
+local enemyActBySlot: { [number]: number } = {}
+
+local function cancelTweens()
+	transitionToken += 1
+	for i = 1, #activeTweens do
+		activeTweens[i]:Cancel()
+	end
+	table.clear(activeTweens)
+end
+
+local function tweenPos(
+	frame: Frame?,
+	target: UDim2,
+	duration: number,
+	style: Enum.EasingStyle,
+	dir: Enum.EasingDirection
+)
+	if frame == nil then
+		return
+	end
+	local tw = TweenService:Create(frame, TweenInfo.new(duration, style, dir), { Position = target })
+	table.insert(activeTweens, tw)
+	tw:Play()
+end
+
+local function resetPanelPositions()
+	if enemyPanelRef ~= nil then
+		enemyPanelRef.Position = UDim2.fromOffset(0, ENEMY_Y)
+	end
+	if enemyItemsLayer ~= nil then
+		enemyItemsLayer.Position = UDim2.fromOffset(0, 0)
+	end
+	if arenaRef ~= nil then
+		arenaRef.Position = UDim2.fromOffset(0, ARENA_Y)
+	end
+	if ctrlStripRef ~= nil then
+		ctrlStripRef.Position = UDim2.fromOffset(0, CTRL_Y)
+	end
+	if heroPanelRef ~= nil then
+		heroPanelRef.Position = UDim2.fromOffset(0, HERO_Y)
+	end
+	if heroItemsLayer ~= nil then
+		heroItemsLayer.Position = UDim2.fromOffset(0, 0)
+	end
+end
 
 local function clearLayer(layer: Frame?)
 	if layer == nil then
@@ -213,16 +353,59 @@ local function clearLayer(layer: Frame?)
 	end
 end
 
+local function resetProjectiles()
+	for i = 1, #projectiles do
+		projectiles[i].active = false
+		projectiles[i].frame.Visible = false
+	end
+end
+
+local function spawnProjectile(fromPos: Vector2, toPos: Vector2, color: Color3)
+	for i = 1, #projectiles do
+		local p = projectiles[i]
+		if not p.active then
+			p.active = true
+			p.t = 0
+			p.dur = 0.12
+			p.fromPos = fromPos
+			p.toPos = toPos
+			p.frame.BackgroundColor3 = color
+			p.frame.Position = UDim2.fromOffset(math.round(fromPos.X - 5), math.round(fromPos.Y - 5))
+			p.frame.Visible = true
+			return
+		end
+	end
+end
+
+local function stepProjectiles(dt: number)
+	for i = 1, #projectiles do
+		local p = projectiles[i]
+		if p.active then
+			p.t += dt
+			local alpha = math.clamp(p.t / p.dur, 0, 1)
+			local x = p.fromPos.X + (p.toPos.X - p.fromPos.X) * alpha
+			local y = p.fromPos.Y + (p.toPos.Y - p.fromPos.Y) * alpha - math.sin(alpha * math.pi) * 14
+			p.frame.Position = UDim2.fromOffset(math.round(x - 5), math.round(y - 5))
+			if alpha >= 1 then
+				p.active = false
+				p.frame.Visible = false
+			end
+		end
+	end
+end
+
 local function populateStaticBagItems(
 	layer: Frame?,
 	items: { ItemInstance },
 	gridOriginX: number,
 	gridOriginY: number,
 	maxCols: number,
-	slotLookup: { [number]: Vector2 }
+	slotLookup: { [number]: Vector2 },
+	visualLookup: { [number]: ItemReplayVisual }
 )
 	clearLayer(layer)
 	table.clear(slotLookup)
+	table.clear(visualLookup)
 	if layer == nil then
 		return
 	end
@@ -234,15 +417,19 @@ local function populateStaticBagItems(
 			local rot = GridMath.rotateOffsets(cfg.footprint, item.rotation)
 			local rarityColor = hexToColor3(Constants.RARITY_HEX[cfg.rarity] or Constants.RARITY_HEX.Common)
 			local idx = GridMath.toRowMajorIndex(item.gridCol, item.gridRow, maxCols)
+			local tag = string.upper(string.sub(cfg.name, 1, 2))
 
 			local ox = math.round(gridOriginX + (item.gridCol - 1) * CELL)
 			local oy = math.round(gridOriginY + (item.gridRow - 1) * CELL)
 			slotLookup[idx] = Vector2.new(ox, oy)
 
+			local primaryCdOverlay: Frame? = nil
+			local primaryStroke: UIStroke? = nil
+
 			for b = 1, #rot do
 				local bx = math.round(ox + rot[b].col * CELL + 1)
 				local by = math.round(oy + rot[b].row * CELL + 1)
-				local block = makeBox(
+				local block, bStroke = makeBox(
 					layer,
 					item.uid .. "_" .. tostring(b),
 					UDim2.fromOffset(bx, by),
@@ -254,10 +441,23 @@ local function populateStaticBagItems(
 				)
 				block.BackgroundTransparency = 0.2
 				if b == 1 then
-					makeLabel(
+					primaryStroke = bStroke
+					local cdOv = Instance.new("Frame")
+					cdOv.Name = "CdSweep"
+					cdOv.AnchorPoint = Vector2.new(0, 1)
+					cdOv.Position = UDim2.fromScale(0, 1)
+					cdOv.Size = UDim2.fromScale(1, 0)
+					cdOv.BackgroundColor3 = Color3.fromRGB(10, 8, 22)
+					cdOv.BackgroundTransparency = 0.48
+					cdOv.BorderSizePixel = 0
+					cdOv.ZIndex = 12
+					cdOv.Parent = block
+					primaryCdOverlay = cdOv
+
+					local lbl = makeLabel(
 						block,
 						"Tag",
-						string.upper(string.sub(cfg.name, 1, 2)),
+						tag,
 						UDim2.fromOffset(0, 0),
 						UDim2.fromOffset(CELL - 2, CELL - 2),
 						8,
@@ -265,7 +465,42 @@ local function populateStaticBagItems(
 						true,
 						Enum.TextXAlignment.Center
 					)
+					lbl.ZIndex = 13
 				end
+			end
+
+			if primaryCdOverlay ~= nil then
+				visualLookup[idx] = {
+					slotIdx = idx,
+					configId = item.configId,
+					name = cfg.name,
+					tag = tag,
+					color = rarityColor,
+					baseCdTicks = cfg.baseCooldownTicks or 0,
+					lastFireTick = 0,
+					cdOverlay = primaryCdOverlay,
+					primaryStroke = primaryStroke,
+					pulseTimer = 0,
+				}
+			end
+		end
+	end
+end
+
+local function stepItemVisuals(visuals: { [number]: ItemReplayVisual }, tickNow: number, dt: number)
+	for _, vis in visuals do
+		if vis.baseCdTicks > 0 then
+			local elapsed = math.max(0, tickNow - vis.lastFireTick)
+			local progress = math.clamp(elapsed / vis.baseCdTicks, 0, 1)
+			vis.cdOverlay.Size = UDim2.fromScale(1, 1 - progress)
+		else
+			vis.cdOverlay.Size = UDim2.fromScale(1, 0)
+		end
+		if vis.pulseTimer > 0 then
+			vis.pulseTimer = math.max(0, vis.pulseTimer - dt)
+			if vis.primaryStroke ~= nil then
+				vis.primaryStroke.Color = if vis.pulseTimer > 0 then Color3.new(1, 1, 1) else COLOR_OUTLINE
+				vis.primaryStroke.Thickness = if vis.pulseTimer > 0 then 2 else 1
 			end
 		end
 	end
@@ -313,45 +548,194 @@ local function updateHUD()
 		local secs = math.floor(remainSec)
 		local cs = math.floor((remainSec - secs) * 100)
 		timerLbl.Text = string.format("%02d:%02d", secs, cs)
-		timerLbl.TextColor3 = if math.floor(currentTickFloat) >= Constants.BERSERK_START_TICKS
-			then Color3.fromRGB(248, 113, 113)
-			else COLOR_TEXT
+		timerLbl.TextColor3 = if berserkActive then Color3.fromRGB(248, 113, 113) else COLOR_TEXT
 	end
 
+	-- Player-only Live Buff Tray
 	if buffListLbl ~= nil then
-		local lines: { string } = {}
-		local keys = { "Swift", "Spike", "Vamp", "Burn", "Poison", "Bleed" }
-		for i = 1, #keys do
-			local k = keys[i]
-			local pv = playerStatuses[k] or 0
-			local ev = enemyStatuses[k] or 0
-			if pv > 0 or ev > 0 then
-				table.insert(lines, string.format("%s %d/%d", string.sub(k, 1, 3), pv, ev))
+		local pLines: { string } = {}
+		local pKeys = {
+			{ "Swift", "SWF" },
+			{ "Spike", "SPK" },
+			{ "Vamp", "VMP" },
+			{ "Regen", "REG" },
+			{ "Focus", "FOC" },
+			{ "Agility", "AGI" },
+			{ "Bleed", "BLD" },
+		}
+		for i = 1, #pKeys do
+			local pair = pKeys[i]
+			local v = playerStatuses[pair[1]] or 0
+			if v > 0 then
+				table.insert(pLines, string.format("%s %d", pair[2], v))
 			end
 		end
-		buffListLbl.Text = if #lines > 0 then table.concat(lines, "\n") else "No\nBuffs"
+		buffListLbl.Text = if #pLines > 0 then table.concat(pLines, "\n") else "No\nBuffs"
+	end
+
+	-- Enemy-only Status Column on right side of EnemyBagPanel
+	if enemyStatusLbl ~= nil then
+		local eLines: { string } = {}
+		if enemyBlock > 0 then
+			table.insert(eLines, "BLK " .. formatNumber(enemyBlock))
+		end
+		local eKeys = {
+			{ "Burn", "BURN" },
+			{ "Poison", "POIS" },
+			{ "Bleed", "BLD" },
+			{ "Freeze", "FRZ" },
+			{ "Stun", "STUN" },
+			{ "Seal", "SEAL" },
+		}
+		for i = 1, #eKeys do
+			local pair = eKeys[i]
+			local v = enemyStatuses[pair[1]] or 0
+			if v > 0 then
+				table.insert(eLines, string.format("%s %d", pair[2], v))
+			end
+		end
+		enemyStatusLbl.Text = if #eLines > 0 then table.concat(eLines, "\n") else "CLEAR"
+		enemyStatusLbl.TextColor3 = if #eLines > 0 then Color3.fromRGB(251, 146, 60) else COLOR_MUTED
+	end
+end
+
+local function refreshStatsRows()
+	local entries: { StatEntry } = {}
+	local sourceVals = if activeStatsTab == "Attack"
+		then playerDamageBySlot
+		elseif activeStatsTab == "Defense" then playerDefenseBySlot
+		else enemyDamageBySlot
+	local sourceActs = if activeStatsTab == "Taken" then enemyActBySlot else playerActBySlot
+	local visMap = if activeStatsTab == "Taken" then enemyItemVisuals else playerItemVisuals
+
+	local total = 0
+	for slot, val in sourceVals do
+		if val > 0 then
+			total += val
+			local vis = visMap[slot]
+			local tag = if vis ~= nil then vis.tag elseif slot == 0 then "ST" else "??"
+			local name = if vis ~= nil then vis.name elseif slot == 0 then "Status / Proc" else "Slot " .. tostring(slot)
+			local color = if vis ~= nil then vis.color else COLOR_POISON
+			table.insert(entries, {
+				tag = tag,
+				name = name,
+				color = color,
+				value = val,
+				acts = sourceActs[slot] or 0,
+			})
+		end
+	end
+
+	table.sort(entries, function(a, b)
+		if a.value ~= b.value then
+			return a.value > b.value
+		end
+		return a.name < b.name
+	end)
+
+	local barColor = if activeStatsTab == "Attack"
+		then Color3.fromRGB(56, 189, 248)
+		elseif activeStatsTab == "Defense" then COLOR_BUFF_GREEN
+		else Color3.fromRGB(244, 63, 94)
+
+	for i = 1, #statRows do
+		local ui = statRows[i]
+		local e = entries[i]
+		if e ~= nil then
+			ui.row.Visible = true
+			ui.badge.BackgroundColor3 = e.color
+			ui.badgeLbl.Text = e.tag
+			ui.nameLbl.Text = e.name
+			ui.valLbl.Text = formatNumber(e.value)
+			local frac = if total > 0 then math.clamp(e.value / total, 0, 1) else 0
+			ui.barFill.BackgroundColor3 = barColor
+			ui.barFill.Size = UDim2.fromScale(frac, 1)
+			ui.actLbl.Text = "Act: " .. tostring(e.acts)
+			ui.pctLbl.Text = string.format("%.1f%%", frac * 100)
+		else
+			ui.row.Visible = false
+		end
+	end
+
+	local tabKeys: { StatsTab } = { "Attack", "Defense", "Taken" }
+	for i = 1, #tabKeys do
+		local k = tabKeys[i]
+		local btn = statsTabBtns[k]
+		if btn ~= nil then
+			local isSel = k == activeStatsTab
+			btn.BackgroundColor3 = if isSel then Color3.fromRGB(91, 33, 182) else COLOR_UNLOCKED_ALT
+			btn.TextColor3 = if isSel then COLOR_GOLD else COLOR_MUTED
+			local st = btn:FindFirstChildOfClass("UIStroke")
+			if st ~= nil then
+				st.Color = if isSel then COLOR_GOLD else COLOR_GRID_LINE
+				st.Thickness = if isSel then 2 else 1
+			end
+		end
+	end
+end
+
+local function updateChapterMap(currentRound: number)
+	for i = 1, #mapNodes do
+		local node = mapNodes[i]
+		local st = mapNodeStrokes[i]
+		if i < currentRound then
+			node.BackgroundColor3 = COLOR_GOLD
+			st.Color = Color3.fromRGB(254, 240, 138)
+			st.Thickness = 1
+		elseif i == currentRound then
+			node.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+			st.Color = COLOR_GOLD
+			st.Thickness = 2
+		elseif i == 6 or i == 12 then
+			node.BackgroundColor3 = Color3.fromRGB(153, 27, 27)
+			st.Color = Color3.fromRGB(248, 113, 113)
+			st.Thickness = 1
+		else
+			node.BackgroundColor3 = Color3.fromRGB(48, 38, 72)
+			st.Color = COLOR_GRID_LINE
+			st.Thickness = 1
+		end
 	end
 end
 
 local function showResult()
 	local replay = activeReplay
+	local payload = activePayload
 	if replay == nil or resultBanner == nil then
 		return
 	end
 	isFinished = true
+	waitingForResult = false
+	local roundNum = if payload ~= nil and payload.round ~= nil then payload.round else 1
+	if resultHeaderLbl ~= nil then
+		resultHeaderLbl.Text = string.format("ROUND %d/%d", roundNum, TOTAL_CHAPTER_ROUNDS)
+	end
 	if resultTitleLbl ~= nil then
-		resultTitleLbl.Text = if replay.winner == "Player" then "VICTORY" else "DEFEAT"
+		resultTitleLbl.Text = if replay.winner == "Player" then "WIN" else "DEFEAT"
 		resultTitleLbl.TextColor3 = if replay.winner == "Player" then COLOR_GOLD else Color3.fromRGB(248, 113, 113)
 	end
 	if resultSubLbl ~= nil then
 		local sec = replay.endTick * Constants.TICK_MS / 1000
 		resultSubLbl.Text = string.format("%.1fs  |  %s  |  %d events", sec, replay.endReason, #replay.events)
 	end
+	if calloutBanner ~= nil then
+		calloutBanner.Visible = false
+	end
+	if enemyTombstone ~= nil and replay.winner == "Player" then
+		enemyTombstone.Visible = true
+	end
+	updateChapterMap(roundNum)
+	activeStatsTab = "Attack"
+	refreshStatsRows()
 	resultBanner.Visible = true
+	if viewBagBtn ~= nil then
+		viewBagBtn.Text = "VIEW BAG"
+		viewBagBtn.Visible = true
+	end
 	updateHUD()
 end
 
-local function consumeEventsUpTo(tickLimit: number)
+local function consumeEventsUpTo(tickLimit: number, wasSkipped: boolean)
 	local replay = activeReplay
 	if replay == nil then
 		return
@@ -366,38 +750,71 @@ local function consumeEventsUpTo(tickLimit: number)
 
 		local isPlayerActor = ev.actorSide == 1
 		local slotPos = if isPlayerActor then playerSlotPos[ev.sourceSlot] else enemySlotPos[ev.sourceSlot]
+		local vis = if isPlayerActor then playerItemVisuals[ev.sourceSlot] else enemyItemVisuals[ev.sourceSlot]
 
-		if ev.eventType == EventType.ItemFire and slotPos ~= nil then
-			ItemFlashPool.Flash(slotPos, Vector2.new(CELL, CELL))
+		if ev.eventType == EventType.ItemFire then
+			if vis ~= nil then
+				vis.lastFireTick = ev.tick
+				vis.pulseTimer = 0.14
+			end
+			if isPlayerActor then
+				playerActBySlot[ev.sourceSlot] = (playerActBySlot[ev.sourceSlot] or 0) + 1
+			else
+				enemyActBySlot[ev.sourceSlot] = (enemyActBySlot[ev.sourceSlot] or 0) + 1
+			end
+			if slotPos ~= nil and not wasSkipped then
+				ItemFlashPool.Flash(slotPos, Vector2.new(CELL, CELL))
+			end
 		elseif ev.eventType == EventType.Damage then
+			local isProc = bit32.band(ev.flags, 4) ~= 0
+			local statSlot = if isProc then 0 else ev.sourceSlot
 			if isPlayerActor then
 				enemyHp = ev.hpAfter
 				enemyBlock = ev.blockAfter
+				playerDamageBySlot[statSlot] = (playerDamageBySlot[statSlot] or 0) + ev.value
 			else
 				playerHp = ev.hpAfter
 				playerBlock = ev.blockAfter
+				enemyDamageBySlot[statSlot] = (enemyDamageBySlot[statSlot] or 0) + ev.value
 			end
-			local isCrit = bit32.band(ev.flags, 1) ~= 0
-			local isProc = bit32.band(ev.flags, 4) ~= 0
-			local color = if isCrit then COLOR_CRIT elseif isProc then COLOR_POISON else Color3.fromRGB(248, 113, 113)
-			local text = if isCrit then formatNumber(ev.value) .. "!" else "-" .. formatNumber(ev.value)
-			local pos = if slotPos ~= nil
-				then Vector2.new(slotPos.X + 12, slotPos.Y)
-				else Vector2.new(if isPlayerActor then 255 else 105, ARENA_Y + 95)
-			FloatingTextPool.Spawn(pos, text, color)
-			if isCrit then
-				shakeTimer = 0.08
+			if not wasSkipped then
+				local isCrit = bit32.band(ev.flags, 1) ~= 0
+				local color = if isCrit
+					then COLOR_CRIT
+					elseif isProc then COLOR_POISON
+					else Color3.fromRGB(248, 113, 113)
+				local text = if isCrit then formatNumber(ev.value) .. "!" else "-" .. formatNumber(ev.value)
+				local jitter = math.random(-14, 14)
+				local hitPos = if isPlayerActor
+					then Vector2.new(272 + jitter, ARENA_Y + 68)
+					else Vector2.new(88 + jitter, ARENA_Y + 68)
+				FloatingTextPool.Spawn(hitPos, text, color)
+				if isPlayerActor then
+					playerLungeTimer = 0.12
+					enemyHitFlashTimer = 0.10
+					spawnProjectile(Vector2.new(112, 86), Vector2.new(250, 86), if isCrit then COLOR_CRIT else color)
+				else
+					enemyLungeTimer = 0.12
+					playerHitFlashTimer = 0.10
+					spawnProjectile(Vector2.new(248, 86), Vector2.new(110, 86), if isCrit then COLOR_CRIT else color)
+				end
+				if isCrit then
+					shakeTimer = 0.08
+				end
 			end
 		elseif ev.eventType == EventType.BlockGain then
 			if isPlayerActor then
 				playerBlock = ev.blockAfter
+				playerDefenseBySlot[ev.sourceSlot] = (playerDefenseBySlot[ev.sourceSlot] or 0) + ev.value
 			else
 				enemyBlock = ev.blockAfter
 			end
-			local pos = if slotPos ~= nil
-				then Vector2.new(slotPos.X + 12, slotPos.Y)
-				else Vector2.new(105, ARENA_Y + 80)
-			FloatingTextPool.Spawn(pos, "+" .. formatNumber(ev.value), COLOR_BLOCK)
+			if not wasSkipped then
+				local pos = if slotPos ~= nil
+					then Vector2.new(slotPos.X + 12, slotPos.Y)
+					else Vector2.new(88, ARENA_Y + 84)
+				FloatingTextPool.Spawn(pos, "+" .. formatNumber(ev.value), COLOR_BLOCK)
+			end
 		elseif ev.eventType == EventType.Heal then
 			if isPlayerActor then
 				playerHp = ev.hpAfter
@@ -405,6 +822,8 @@ local function consumeEventsUpTo(tickLimit: number)
 				if playerBleedLock <= 0.005 then
 					playerStatuses.Bleed = 0
 				end
+				local healSlot = if bit32.band(ev.flags, 4) ~= 0 then 0 else ev.sourceSlot
+				playerDefenseBySlot[healSlot] = (playerDefenseBySlot[healSlot] or 0) + ev.value
 			else
 				enemyHp = ev.hpAfter
 				enemyBleedLock = math.max(0, enemyBleedLock - 0.08)
@@ -412,12 +831,20 @@ local function consumeEventsUpTo(tickLimit: number)
 					enemyStatuses.Bleed = 0
 				end
 			end
-			local pos = if slotPos ~= nil
-				then Vector2.new(slotPos.X + 12, slotPos.Y)
-				else Vector2.new(105, ARENA_Y + 110)
-			FloatingTextPool.Spawn(pos, "+" .. formatNumber(ev.value), COLOR_BUFF_GREEN)
+			if not wasSkipped then
+				local pos = if slotPos ~= nil
+					then Vector2.new(slotPos.X + 12, slotPos.Y)
+					else Vector2.new(88, ARENA_Y + 104)
+				FloatingTextPool.Spawn(pos, "+" .. formatNumber(ev.value), COLOR_BUFF_GREEN)
+			end
 		elseif ev.eventType == EventType.Miss then
-			FloatingTextPool.Spawn(Vector2.new(if isPlayerActor then 255 else 105, ARENA_Y + 90), "MISS", COLOR_MUTED)
+			if not wasSkipped then
+				FloatingTextPool.Spawn(
+					Vector2.new(if isPlayerActor then 272 else 88, ARENA_Y + 82),
+					"MISS",
+					COLOR_MUTED
+				)
+			end
 		elseif ev.eventType == EventType.StatusApply then
 			local statusName = EventLogCodec.StatusNameById[ev.meta]
 			if statusName ~= nil then
@@ -425,6 +852,8 @@ local function consumeEventsUpTo(tickLimit: number)
 					or statusName == "Spike"
 					or statusName == "Vamp"
 					or statusName == "Regen"
+					or statusName == "Focus"
+					or statusName == "Agility"
 				local map = if isPlayerActor == targetSelf then playerStatuses else enemyStatuses
 				map[statusName] = (map[statusName] or 0) + ev.value
 				if statusName == "Bleed" then
@@ -437,15 +866,32 @@ local function consumeEventsUpTo(tickLimit: number)
 				end
 			end
 		elseif ev.eventType == EventType.BerserkEnter then
-			FloatingTextPool.Spawn(Vector2.new(180, ARENA_Y + 46), "BERSERK!", Color3.fromRGB(248, 113, 113))
-			shakeTimer = 0.14
+			berserkActive = true
+			if berserkGlowFrame ~= nil then
+				berserkGlowFrame.Visible = true
+			end
+			if not wasSkipped then
+				FloatingTextPool.Spawn(Vector2.new(180, ARENA_Y + 46), "BERSERK!", Color3.fromRGB(248, 113, 113))
+				shakeTimer = 0.14
+			end
 		elseif ev.eventType == EventType.LethalSave then
-			FloatingTextPool.Spawn(Vector2.new(180, ARENA_Y + 70), "SAVED!", COLOR_GOLD)
+			if not wasSkipped then
+				FloatingTextPool.Spawn(Vector2.new(180, ARENA_Y + 70), "SAVED!", COLOR_GOLD)
+			end
 		end
 	end
 
-	if tickLimit >= replay.endTick and eventCursor > #replay.events then
-		showResult()
+	if tickLimit >= replay.endTick and eventCursor > #replay.events and not isFinished and not waitingForResult then
+		if wasSkipped or replay.winner ~= "Player" then
+			showResult()
+		else
+			waitingForResult = true
+			postWinDelay = 0.35
+			if enemyTombstone ~= nil then
+				enemyTombstone.Visible = true
+			end
+			updateHUD()
+		end
 	end
 end
 
@@ -488,6 +934,74 @@ local function updateControlLabels()
 	end
 end
 
+local function buildHeroSilhouette(parent: Frame, scale: number, ox: number, oy: number)
+	local cloak = Instance.new("Frame")
+	cloak.Position = UDim2.fromOffset(math.round(ox + 14 * scale), math.round(oy + 24 * scale))
+	cloak.Size = UDim2.fromOffset(math.round(10 * scale), math.round(34 * scale))
+	cloak.BackgroundColor3 = Color3.fromRGB(185, 28, 28)
+	cloak.BorderSizePixel = 0
+	cloak.ZIndex = 6
+	cloak.Parent = parent
+
+	local body = Instance.new("Frame")
+	body.Position = UDim2.fromOffset(math.round(ox + 22 * scale), math.round(oy + 20 * scale))
+	body.Size = UDim2.fromOffset(math.round(30 * scale), math.round(42 * scale))
+	body.BackgroundColor3 = Color3.fromRGB(56, 189, 248)
+	body.BorderSizePixel = 0
+	body.ZIndex = 7
+	body.Parent = parent
+
+	local shield = Instance.new("Frame")
+	shield.Position = UDim2.fromOffset(math.round(ox + 50 * scale), math.round(oy + 28 * scale))
+	shield.Size = UDim2.fromOffset(math.round(12 * scale), math.round(22 * scale))
+	shield.BackgroundColor3 = Color3.fromRGB(226, 232, 240)
+	shield.BorderSizePixel = 0
+	shield.ZIndex = 8
+	shield.Parent = parent
+
+	local helm = Instance.new("Frame")
+	helm.Position = UDim2.fromOffset(math.round(ox + 20 * scale), math.round(oy + 6 * scale))
+	helm.Size = UDim2.fromOffset(math.round(34 * scale), math.round(16 * scale))
+	helm.BackgroundColor3 = COLOR_GOLD
+	helm.BorderSizePixel = 0
+	helm.ZIndex = 7
+	helm.Parent = parent
+
+	local visor = Instance.new("Frame")
+	visor.Position = UDim2.fromOffset(math.round(ox + 27 * scale), math.round(oy + 14 * scale))
+	visor.Size = UDim2.fromOffset(math.round(22 * scale), math.round(6 * scale))
+	visor.BackgroundColor3 = COLOR_OUTLINE
+	visor.BorderSizePixel = 0
+	visor.ZIndex = 8
+	visor.Parent = parent
+end
+
+local function buildFoeSilhouette(parent: Frame)
+	local body = Instance.new("Frame")
+	body.Position = UDim2.fromOffset(26, 28)
+	body.Size = UDim2.fromOffset(48, 52)
+	body.BackgroundColor3 = Color3.fromRGB(217, 178, 120)
+	body.BorderSizePixel = 0
+	body.ZIndex = 7
+	body.Parent = parent
+
+	local eyeL = Instance.new("Frame")
+	eyeL.Position = UDim2.fromOffset(34, 42)
+	eyeL.Size = UDim2.fromOffset(10, 8)
+	eyeL.BackgroundColor3 = COLOR_GOLD
+	eyeL.BorderSizePixel = 0
+	eyeL.ZIndex = 8
+	eyeL.Parent = parent
+
+	local eyeR = Instance.new("Frame")
+	eyeR.Position = UDim2.fromOffset(56, 42)
+	eyeR.Size = UDim2.fromOffset(10, 8)
+	eyeR.BackgroundColor3 = COLOR_GOLD
+	eyeR.BorderSizePixel = 0
+	eyeR.ZIndex = 8
+	eyeR.Parent = parent
+end
+
 function BattleReplayer.Init(safeViewport: Frame)
 	BattleReplayer.Destroy()
 
@@ -523,35 +1037,46 @@ function BattleReplayer.Init(safeViewport: Frame)
 		COLOR_TEXT,
 		true
 	)
-	makeLabel(
+	topRoundLbl = makeLabel(
 		top,
 		"RoundLbl",
-		"BATTLE",
-		UDim2.fromOffset(250, 4),
-		UDim2.fromOffset(96, 28),
+		"ROUND 1/12",
+		UDim2.fromOffset(230, 4),
+		UDim2.fromOffset(118, 28),
 		11,
 		COLOR_GOLD,
 		true,
 		Enum.TextXAlignment.Right
 	)
 
-	-- 2. EnemyBagPanel (144 px, 6x5, Cell 24x24)
+	-- 2. EnemyBagPanel (144 px, stitched dark-plum leather casing, 6x5 Cell 24x24 + Status Column)
 	local enemyPanel = makeBox(
 		root,
 		"EnemyBagPanel",
 		UDim2.fromOffset(0, ENEMY_Y),
 		UDim2.fromOffset(360, ENEMY_H),
-		Color3.fromRGB(24, 15, 32),
-		COLOR_GRID_LINE,
-		1,
+		Color3.fromRGB(48, 28, 46),
+		COLOR_OUTLINE,
+		2,
 		3
 	)
+	enemyPanelRef = enemyPanel
+	for _, cx in { 76, 232 } do
+		local clasp = Instance.new("Frame")
+		clasp.Position = UDim2.fromOffset(cx, 6)
+		clasp.Size = UDim2.fromOffset(6, 130)
+		clasp.BackgroundColor3 = Color3.fromRGB(120, 78, 108)
+		clasp.BackgroundTransparency = 0.55
+		clasp.BorderSizePixel = 0
+		clasp.ZIndex = 3
+		clasp.Parent = enemyPanel
+	end
 	makeLabel(
 		enemyPanel,
 		"EnemyBagLbl",
 		"ENEMY\n6x5",
-		UDim2.fromOffset(12, 48),
-		UDim2.fromOffset(62, 48),
+		UDim2.fromOffset(10, 48),
+		UDim2.fromOffset(64, 48),
 		10,
 		COLOR_MUTED,
 		true,
@@ -574,6 +1099,43 @@ function BattleReplayer.Init(safeViewport: Frame)
 			)
 		end
 	end
+	-- Enemy Status Column (right side of EnemyBagPanel)
+	local eStatusBox = makeBox(
+		enemyPanel,
+		"EnemyStatusPanel",
+		UDim2.fromOffset(244, 12),
+		UDim2.fromOffset(104, 120),
+		Color3.fromRGB(24, 14, 30),
+		COLOR_GRID_LINE,
+		1,
+		4
+	)
+	makeLabel(
+		eStatusBox,
+		"Hdr",
+		"STATUS",
+		UDim2.fromOffset(0, 2),
+		UDim2.fromOffset(104, 16),
+		8,
+		Color3.fromRGB(248, 113, 113),
+		true,
+		Enum.TextXAlignment.Center
+	).ZIndex =
+		5
+	enemyStatusLbl = makeLabel(
+		eStatusBox,
+		"List",
+		"CLEAR",
+		UDim2.fromOffset(6, 20),
+		UDim2.fromOffset(92, 94),
+		9,
+		COLOR_MUTED,
+		true,
+		Enum.TextXAlignment.Center
+	)
+	enemyStatusLbl.TextYAlignment = Enum.TextYAlignment.Top
+	enemyStatusLbl.ZIndex = 5
+
 	local eItems = Instance.new("Frame")
 	eItems.Name = "EnemyItemsLayer"
 	eItems.Size = UDim2.fromOffset(360, 640)
@@ -593,74 +1155,216 @@ function BattleReplayer.Init(safeViewport: Frame)
 		1,
 		3
 	)
+	arena.ClipsDescendants = true
+	arenaRef = arena
 	ParallaxBackdrop.Init(arena, 360, ARENA_H)
-	playerNameLbl = makeLabel(
+
+	-- Berserk crimson border overlay (pre-allocated)
+	local bGlow = makeBox(
 		arena,
+		"BerserkGlow",
+		UDim2.fromOffset(2, 2),
+		UDim2.fromOffset(356, ARENA_H - 4),
+		Color3.fromRGB(220, 38, 38),
+		Color3.fromRGB(244, 63, 94),
+		4,
+		15
+	)
+	bGlow.BackgroundTransparency = 0.88
+	bGlow.Visible = false
+	berserkGlowFrame = bGlow
+
+	-- Curved Stone Arena Island beneath Hero & Enemy
+	local bIslandShadow = Instance.new("Frame")
+	bIslandShadow.Position = UDim2.fromOffset(22, 140)
+	bIslandShadow.Size = UDim2.fromOffset(316, 40)
+	bIslandShadow.BackgroundColor3 = Color3.fromRGB(18, 20, 38)
+	bIslandShadow.BorderSizePixel = 0
+	bIslandShadow.ZIndex = 5
+	bIslandShadow.Parent = arena
+	local bsCorner = Instance.new("UICorner")
+	bsCorner.CornerRadius = UDim.new(1, 0)
+	bsCorner.Parent = bIslandShadow
+
+	local bIsland = Instance.new("Frame")
+	bIsland.Position = UDim2.fromOffset(26, 128)
+	bIsland.Size = UDim2.fromOffset(308, 40)
+	bIsland.BackgroundColor3 = Color3.fromRGB(58, 66, 110)
+	bIsland.BorderSizePixel = 0
+	bIsland.ZIndex = 5
+	bIsland.Parent = arena
+	local biCorner = Instance.new("UICorner")
+	biCorner.CornerRadius = UDim.new(1, 0)
+	biCorner.Parent = bIsland
+
+	-- Floating Name + CP ribbon banners above Hero & Enemy
+	local pRibbon = makeBox(
+		arena,
+		"PRibbon",
+		UDim2.fromOffset(16, 10),
+		UDim2.fromOffset(145, 24),
+		Color3.fromRGB(44, 24, 72),
+		COLOR_GOLD,
+		1,
+		6
+	)
+	playerNameLbl = makeLabel(
+		pRibbon,
 		"PlayerName",
 		"HERO",
-		UDim2.fromOffset(16, 12),
-		UDim2.fromOffset(145, 22),
-		11,
+		UDim2.fromOffset(0, 0),
+		UDim2.fromOffset(145, 24),
+		10,
 		COLOR_TEXT,
 		true,
 		Enum.TextXAlignment.Center
 	)
 	playerNameLbl.ZIndex = 7
-	enemyNameLbl = makeLabel(
+
+	local eRibbon = makeBox(
 		arena,
+		"ERibbon",
+		UDim2.fromOffset(199, 10),
+		UDim2.fromOffset(145, 24),
+		Color3.fromRGB(68, 22, 38),
+		Color3.fromRGB(248, 113, 113),
+		1,
+		6
+	)
+	enemyNameLbl = makeLabel(
+		eRibbon,
 		"EnemyName",
 		"ENEMY",
-		UDim2.fromOffset(199, 12),
-		UDim2.fromOffset(145, 22),
-		11,
+		UDim2.fromOffset(0, 0),
+		UDim2.fromOffset(145, 24),
+		10,
 		Color3.fromRGB(248, 113, 113),
 		true,
 		Enum.TextXAlignment.Center
 	)
 	enemyNameLbl.ZIndex = 7
 
-	playerCard = makeBox(
+	local pCard = makeBox(
 		arena,
 		"PlayerCard",
-		UDim2.fromOffset(38, 42),
+		UDim2.fromOffset(PLAYER_CARD_BASE_X, PLAYER_CARD_BASE_Y),
 		UDim2.fromOffset(100, 96),
 		Color3.fromRGB(40, 32, 68),
 		COLOR_GOLD,
 		2,
 		5
 	)
-	makeLabel(
-		playerCard :: Frame,
-		"PArt",
-		"HERO",
-		UDim2.fromOffset(0, 0),
-		UDim2.fromOffset(100, 96),
-		14,
-		COLOR_GOLD,
-		true,
-		Enum.TextXAlignment.Center
-	)
-	enemyCard = makeBox(
+	playerCard = pCard
+	buildHeroSilhouette(pCard, 1.25, 4, 4)
+	local pFlash = Instance.new("Frame")
+	pFlash.Name = "HitFlash"
+	pFlash.Size = UDim2.fromScale(1, 1)
+	pFlash.BackgroundColor3 = Color3.new(1, 1, 1)
+	pFlash.BackgroundTransparency = 1
+	pFlash.BorderSizePixel = 0
+	pFlash.ZIndex = 10
+	pFlash.Parent = pCard
+	playerHitFlash = pFlash
+
+	local eCard = makeBox(
 		arena,
 		"EnemyCard",
-		UDim2.fromOffset(222, 42),
+		UDim2.fromOffset(ENEMY_CARD_BASE_X, ENEMY_CARD_BASE_Y),
 		UDim2.fromOffset(100, 96),
 		Color3.fromRGB(64, 24, 38),
 		Color3.fromRGB(248, 113, 113),
 		2,
 		5
 	)
+	enemyCard = eCard
+	buildFoeSilhouette(eCard)
+	local eFlash = Instance.new("Frame")
+	eFlash.Name = "HitFlash"
+	eFlash.Size = UDim2.fromScale(1, 1)
+	eFlash.BackgroundColor3 = Color3.new(1, 1, 1)
+	eFlash.BackgroundTransparency = 1
+	eFlash.BorderSizePixel = 0
+	eFlash.ZIndex = 10
+	eFlash.Parent = eCard
+	enemyHitFlash = eFlash
+
+	local tomb = makeBox(
+		eCard,
+		"Tombstone",
+		UDim2.fromOffset(18, 12),
+		UDim2.fromOffset(64, 72),
+		Color3.fromRGB(71, 85, 105),
+		Color3.fromRGB(148, 163, 184),
+		2,
+		11
+	)
+	tomb.Visible = false
 	makeLabel(
-		enemyCard :: Frame,
-		"EArt",
-		"FOE",
+		tomb,
+		"Cross",
+		"†",
+		UDim2.fromOffset(0, 6),
+		UDim2.fromOffset(64, 58),
+		30,
+		Color3.fromRGB(226, 232, 240),
+		true,
+		Enum.TextXAlignment.Center
+	).ZIndex =
+		12
+	enemyTombstone = tomb
+
+	-- Pre-allocated Projectile Pool (8 lightweight bolts)
+	table.clear(projectiles)
+	for i = 1, 8 do
+		local pFrame = makeBox(
+			arena,
+			"Proj_" .. tostring(i),
+			UDim2.fromOffset(0, 0),
+			UDim2.fromOffset(10, 10),
+			COLOR_GOLD,
+			COLOR_OUTLINE,
+			1,
+			14
+		)
+		pFrame.Visible = false
+		table.insert(projectiles, {
+			frame = pFrame,
+			active = false,
+			t = 0,
+			dur = 0.12,
+			fromPos = Vector2.zero,
+			toPos = Vector2.zero,
+		})
+	end
+
+	-- Pre-allocated Center Round Intro Callout Banner ("ROUND X" -> "BATTLE!")
+	local cBanner = makeBox(
+		arena,
+		"IntroCallout",
+		UDim2.fromOffset(70, 74),
+		UDim2.fromOffset(220, 48),
+		Color3.fromRGB(36, 18, 64),
+		COLOR_GOLD,
+		2,
+		32
+	)
+	cBanner.BackgroundTransparency = 0.08
+	cBanner.Visible = false
+	calloutBanner = cBanner
+	calloutLbl = makeLabel(
+		cBanner,
+		"Txt",
+		"ROUND 1",
 		UDim2.fromOffset(0, 0),
-		UDim2.fromOffset(100, 96),
-		14,
-		Color3.fromRGB(248, 113, 113),
+		UDim2.fromOffset(220, 48),
+		22,
+		COLOR_GOLD,
 		true,
 		Enum.TextXAlignment.Center
 	)
+	calloutLbl.TextStrokeColor3 = COLOR_OUTLINE
+	calloutLbl.TextStrokeTransparency = 0.15
+	calloutLbl.ZIndex = 33
 
 	local pBarBg =
 		makeBox(arena, "PHpBg", UDim2.fromOffset(20, 152), UDim2.fromOffset(136, 18), COLOR_LOCKED, COLOR_OUTLINE, 1, 5)
@@ -769,6 +1473,7 @@ function BattleReplayer.Init(safeViewport: Frame)
 		1,
 		5
 	)
+	ctrlStripRef = ctrl
 	timerLbl = makeLabel(
 		ctrl,
 		"Timer",
@@ -826,18 +1531,29 @@ function BattleReplayer.Init(safeViewport: Frame)
 	skBtn.Text = "SKIP >>"
 	skBtn.ZIndex = 6
 	skBtn.Parent = ctrl
+	UITheme.styleBevel(skBtn, "PrimaryGold")
 
-	-- 5. HeroBagPanel (200 px, 8x6 + 2x6 Live Buff Tray, Cell 24x24)
+	-- 5. HeroBagPanel (200 px, stitched dark-plum leather casing, 8x6 + 2x6 Live Buff Tray)
 	local heroPanel = makeBox(
 		root,
 		"BattleHeroBag",
 		UDim2.fromOffset(0, HERO_Y),
 		UDim2.fromOffset(360, HERO_H),
-		Color3.fromRGB(22, 17, 36),
-		COLOR_GRID_LINE,
-		1,
+		Color3.fromRGB(48, 30, 52),
+		COLOR_OUTLINE,
+		2,
 		3
 	)
+	heroPanelRef = heroPanel
+	for _, cx in { 18, 336 } do
+		local clasp = Instance.new("Frame")
+		clasp.Position = UDim2.fromOffset(cx, 38)
+		clasp.Size = UDim2.fromOffset(6, 14)
+		clasp.BackgroundColor3 = Color3.fromRGB(202, 138, 4)
+		clasp.BorderSizePixel = 0
+		clasp.ZIndex = 5
+		clasp.Parent = heroPanel
+	end
 	makeLabel(
 		heroPanel,
 		"HeroBagHeader",
@@ -866,7 +1582,7 @@ function BattleReplayer.Init(safeViewport: Frame)
 			local cx = math.round(HERO_GRID_X + (col - 1) * CELL)
 			local cy = math.round(44 + (row - 1) * CELL)
 			local cellBg = if (col + row) % 2 == 0 then COLOR_UNLOCKED_CELL else COLOR_UNLOCKED_ALT
-			local cell = makeBox(
+			local cell, stroke = makeBox(
 				heroPanel,
 				"HCell_" .. tostring(idx),
 				UDim2.fromOffset(cx, cy),
@@ -877,10 +1593,7 @@ function BattleReplayer.Init(safeViewport: Frame)
 				4
 			)
 			heroGridCells[idx] = cell
-			local stroke = cell:FindFirstChildOfClass("UIStroke")
-			if stroke ~= nil then
-				heroGridStrokes[idx] = stroke
-			end
+			heroGridStrokes[idx] = stroke
 		end
 	end
 
@@ -925,53 +1638,360 @@ function BattleReplayer.Init(safeViewport: Frame)
 	FloatingTextPool.Init(vfx)
 	ItemFlashPool.Init(vfx)
 
-	-- Result Banner Overlay
+	-- Top-right View Bag Toggle (visible once finished)
+	local vbBtn = Instance.new("TextButton")
+	vbBtn.Name = "ViewBagBtn"
+	vbBtn.Position = UDim2.fromOffset(252, 6)
+	vbBtn.Size = UDim2.fromOffset(98, 24)
+	vbBtn.BackgroundColor3 = Color3.fromRGB(76, 29, 149)
+	vbBtn.BorderSizePixel = 0
+	vbBtn.Font = Enum.Font.Code
+	vbBtn.TextSize = 9
+	vbBtn.TextColor3 = COLOR_GOLD
+	vbBtn.Text = "VIEW BAG"
+	vbBtn.Visible = false
+	vbBtn.ZIndex = 55
+	vbBtn.Parent = root
+	UITheme.styleBevel(vbBtn, "AccentPurple")
+	viewBagBtn = vbBtn
+
+	-- Ref-Accurate Post-Battle Stats Modal (matches 21-round-win-attack-stats.jpg)
 	local banner = makeBox(
 		root,
 		"ResultBanner",
-		UDim2.fromOffset(50, ARENA_Y + 46),
-		UDim2.fromOffset(260, 140),
-		COLOR_PANEL,
+		UDim2.fromOffset(18, 72),
+		UDim2.fromOffset(324, 496),
+		Color3.fromRGB(22, 16, 36),
 		COLOR_GOLD,
 		2,
 		50
 	)
 	banner.Visible = false
 	resultBanner = banner
-	resultTitleLbl = makeLabel(
+
+	local hdrRibbon = makeBox(
 		banner,
+		"HeaderRibbon",
+		UDim2.fromOffset(62, 10),
+		UDim2.fromOffset(200, 56),
+		Color3.fromRGB(64, 34, 108),
+		COLOR_GOLD,
+		2,
+		51
+	)
+	resultHeaderLbl = makeLabel(
+		hdrRibbon,
+		"Round",
+		"ROUND 1/12",
+		UDim2.fromOffset(0, 4),
+		UDim2.fromOffset(200, 18),
+		10,
+		Color3.fromRGB(226, 232, 240),
+		true,
+		Enum.TextXAlignment.Center
+	)
+	resultHeaderLbl.ZIndex = 52
+	resultTitleLbl = makeLabel(
+		hdrRibbon,
 		"Title",
-		"VICTORY",
-		UDim2.fromOffset(0, 16),
-		UDim2.fromOffset(260, 36),
-		22,
+		"WIN",
+		UDim2.fromOffset(0, 20),
+		UDim2.fromOffset(200, 32),
+		24,
 		COLOR_GOLD,
 		true,
 		Enum.TextXAlignment.Center
 	)
+	resultTitleLbl.ZIndex = 52
 	resultSubLbl = makeLabel(
 		banner,
 		"Sub",
 		"",
-		UDim2.fromOffset(0, 56),
-		UDim2.fromOffset(260, 22),
-		10,
+		UDim2.fromOffset(12, 68),
+		UDim2.fromOffset(300, 18),
+		9,
 		COLOR_MUTED,
 		true,
 		Enum.TextXAlignment.Center
 	)
+	resultSubLbl.ZIndex = 51
 
+	-- Upper Summary Card: Hero Figure (left) + 12-Round Progress Map (right)
+	local upperCard = makeBox(
+		banner,
+		"UpperCard",
+		UDim2.fromOffset(12, 90),
+		UDim2.fromOffset(300, 112),
+		Color3.fromRGB(30, 22, 48),
+		COLOR_GRID_LINE,
+		1,
+		51
+	)
+	local heroMini = makeBox(
+		upperCard,
+		"HeroMini",
+		UDim2.fromOffset(10, 10),
+		UDim2.fromOffset(88, 92),
+		Color3.fromRGB(44, 30, 74),
+		COLOR_GOLD,
+		1,
+		52
+	)
+	buildHeroSilhouette(heroMini, 1.0, 8, 8)
+	makeLabel(
+		heroMini,
+		"Lbl",
+		"HERO",
+		UDim2.fromOffset(0, 74),
+		UDim2.fromOffset(88, 16),
+		8,
+		COLOR_GOLD,
+		true,
+		Enum.TextXAlignment.Center
+	).ZIndex =
+		53
+
+	local mapBox = makeBox(
+		upperCard,
+		"ChapterMap",
+		UDim2.fromOffset(106, 10),
+		UDim2.fromOffset(184, 92),
+		Color3.fromRGB(18, 30, 36),
+		COLOR_GRID_LINE,
+		1,
+		52
+	)
+	makeLabel(
+		mapBox,
+		"MapTitle",
+		"CHAPTER 1 PATH",
+		UDim2.fromOffset(0, 4),
+		UDim2.fromOffset(184, 16),
+		8,
+		Color3.fromRGB(134, 239, 172),
+		true,
+		Enum.TextXAlignment.Center
+	).ZIndex =
+		53
+	-- Connecting rails (2 rows of 6 nodes)
+	local rail1 = Instance.new("Frame")
+	rail1.Position = UDim2.fromOffset(22, 39)
+	rail1.Size = UDim2.fromOffset(140, 2)
+	rail1.BackgroundColor3 = Color3.fromRGB(120, 96, 62)
+	rail1.BorderSizePixel = 0
+	rail1.ZIndex = 53
+	rail1.Parent = mapBox
+	local rail2 = Instance.new("Frame")
+	rail2.Position = UDim2.fromOffset(22, 69)
+	rail2.Size = UDim2.fromOffset(140, 2)
+	rail2.BackgroundColor3 = Color3.fromRGB(120, 96, 62)
+	rail2.BorderSizePixel = 0
+	rail2.ZIndex = 53
+	rail2.Parent = mapBox
+	local railV = Instance.new("Frame")
+	railV.Position = UDim2.fromOffset(161, 39)
+	railV.Size = UDim2.fromOffset(2, 32)
+	railV.BackgroundColor3 = Color3.fromRGB(120, 96, 62)
+	railV.BorderSizePixel = 0
+	railV.ZIndex = 53
+	railV.Parent = mapBox
+
+	table.clear(mapNodes)
+	table.clear(mapNodeStrokes)
+	for r = 1, TOTAL_CHAPTER_ROUNDS do
+		local rowIdx = if r <= 6 then 0 else 1
+		local colIdx = if r <= 6 then (r - 1) else (12 - r)
+		local nx = 14 + colIdx * 28
+		local ny = if rowIdx == 0 then 32 else 62
+		local node, nStroke = makeBox(
+			mapBox,
+			"Node_" .. tostring(r),
+			UDim2.fromOffset(nx, ny),
+			UDim2.fromOffset(16, 16),
+			Color3.fromRGB(48, 38, 72),
+			COLOR_GRID_LINE,
+			1,
+			54
+		)
+		local txt = if r == 12 then "B" elseif r == 6 then "M" else tostring(r)
+		makeLabel(
+			node,
+			"N",
+			txt,
+			UDim2.fromOffset(0, 0),
+			UDim2.fromOffset(16, 16),
+			7,
+			COLOR_OUTLINE,
+			true,
+			Enum.TextXAlignment.Center
+		).ZIndex =
+			55
+		mapNodes[r] = node
+		mapNodeStrokes[r] = nStroke
+	end
+
+	-- 3 Interactive Stat Tabs: ATTACK | DEFENSE | TAKEN
+	table.clear(statsTabBtns)
+	local tabSpecs: { { key: StatsTab, label: string, x: number } } = {
+		{ key = "Attack", label = "ATTACK", x = 12 },
+		{ key = "Defense", label = "DEFENSE", x = 114 },
+		{ key = "Taken", label = "TAKEN", x = 216 },
+	}
+	for i = 1, #tabSpecs do
+		local spec = tabSpecs[i]
+		local tBtn = Instance.new("TextButton")
+		tBtn.Name = "StatsTab_" .. spec.key
+		tBtn.Position = UDim2.fromOffset(spec.x, 212)
+		tBtn.Size = UDim2.fromOffset(96, 26)
+		tBtn.BackgroundColor3 = COLOR_UNLOCKED_ALT
+		tBtn.BorderSizePixel = 0
+		tBtn.Font = Enum.Font.Code
+		tBtn.TextSize = 10
+		tBtn.TextColor3 = COLOR_MUTED
+		tBtn.Text = spec.label
+		tBtn.ZIndex = 52
+		tBtn.Parent = banner
+		local st = Instance.new("UIStroke")
+		st.Color = COLOR_GRID_LINE
+		st.Thickness = 1
+		st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		st.Parent = tBtn
+		statsTabBtns[spec.key] = tBtn
+
+		table.insert(
+			connections,
+			tBtn.Activated:Connect(function()
+				activeStatsTab = spec.key
+				refreshStatsRows()
+			end)
+		)
+	end
+
+	-- Top 5 Pre-Allocated Stat Rows
+	table.clear(statRows)
+	for i = 1, 5 do
+		local ry = 244 + (i - 1) * 38
+		local rowFrame = makeBox(
+			banner,
+			"StatRow_" .. tostring(i),
+			UDim2.fromOffset(12, ry),
+			UDim2.fromOffset(300, 34),
+			Color3.fromRGB(34, 24, 54),
+			COLOR_GRID_LINE,
+			1,
+			51
+		)
+		local badge = makeBox(
+			rowFrame,
+			"Badge",
+			UDim2.fromOffset(4, 4),
+			UDim2.fromOffset(26, 26),
+			Color3.fromRGB(76, 29, 149),
+			COLOR_OUTLINE,
+			1,
+			52
+		)
+		local badgeLbl = makeLabel(
+			badge,
+			"Tag",
+			"--",
+			UDim2.fromOffset(0, 0),
+			UDim2.fromOffset(26, 26),
+			9,
+			COLOR_TEXT,
+			true,
+			Enum.TextXAlignment.Center
+		)
+		badgeLbl.ZIndex = 53
+		local nameLbl = makeLabel(
+			rowFrame,
+			"ItemName",
+			"Item",
+			UDim2.fromOffset(36, 2),
+			UDim2.fromOffset(146, 15),
+			9,
+			COLOR_TEXT,
+			true
+		)
+		nameLbl.ZIndex = 52
+		local valLbl = makeLabel(
+			rowFrame,
+			"Value",
+			"0",
+			UDim2.fromOffset(182, 2),
+			UDim2.fromOffset(58, 15),
+			9,
+			COLOR_GOLD,
+			true,
+			Enum.TextXAlignment.Right
+		)
+		valLbl.ZIndex = 52
+		local barBg = makeBox(
+			rowFrame,
+			"BarBg",
+			UDim2.fromOffset(36, 19),
+			UDim2.fromOffset(204, 10),
+			Color3.fromRGB(16, 12, 26),
+			COLOR_OUTLINE,
+			1,
+			52
+		)
+		local barFill = Instance.new("Frame")
+		barFill.Size = UDim2.fromScale(0, 1)
+		barFill.BackgroundColor3 = Color3.fromRGB(56, 189, 248)
+		barFill.BorderSizePixel = 0
+		barFill.ZIndex = 53
+		barFill.Parent = barBg
+		local actLbl = makeLabel(
+			rowFrame,
+			"Act",
+			"Act: 0",
+			UDim2.fromOffset(246, 2),
+			UDim2.fromOffset(48, 15),
+			8,
+			COLOR_MUTED,
+			true,
+			Enum.TextXAlignment.Right
+		)
+		actLbl.ZIndex = 52
+		local pctLbl = makeLabel(
+			rowFrame,
+			"Pct",
+			"0.0%",
+			UDim2.fromOffset(246, 17),
+			UDim2.fromOffset(48, 15),
+			9,
+			COLOR_TEXT,
+			true,
+			Enum.TextXAlignment.Right
+		)
+		pctLbl.ZIndex = 52
+
+		statRows[i] = {
+			row = rowFrame,
+			badge = badge,
+			badgeLbl = badgeLbl,
+			nameLbl = nameLbl,
+			valLbl = valLbl,
+			barFill = barFill,
+			actLbl = actLbl,
+			pctLbl = pctLbl,
+		}
+	end
+
+	-- Bottom NEXT ROUND Button (exact preserved path: BattleScreen.ResultBanner.BackToPrepBtn)
 	local bBtn = Instance.new("TextButton")
 	bBtn.Name = "BackToPrepBtn"
-	bBtn.Position = UDim2.fromOffset(55, 88)
-	bBtn.Size = UDim2.fromOffset(150, 38)
+	bBtn.Position = UDim2.fromOffset(52, 444)
+	bBtn.Size = UDim2.fromOffset(220, 40)
 	bBtn.BackgroundColor3 = Color3.fromRGB(180, 118, 22)
 	bBtn.Font = Enum.Font.Code
-	bBtn.TextSize = 12
+	bBtn.TextSize = 13
 	bBtn.TextColor3 = COLOR_TEXT
 	bBtn.Text = "NEXT ROUND"
-	bBtn.ZIndex = 51
+	bBtn.ZIndex = 52
 	bBtn.Parent = banner
+	UITheme.styleBevel(bBtn, "PrimaryGold")
 
 	table.insert(
 		connections,
@@ -1012,18 +2032,57 @@ function BattleReplayer.Init(safeViewport: Frame)
 		connections,
 		skBtn.Activated:Connect(function()
 			if activeReplay ~= nil and not isFinished then
+				introTimer = 0
+				if calloutBanner ~= nil then
+					calloutBanner.Visible = false
+				end
 				currentTickFloat = activeReplay.endTick
-				consumeEventsUpTo(activeReplay.endTick)
+				consumeEventsUpTo(activeReplay.endTick, true)
+			end
+		end)
+	)
+	table.insert(
+		connections,
+		vbBtn.Activated:Connect(function()
+			if resultBanner ~= nil then
+				local nextVis = not resultBanner.Visible
+				resultBanner.Visible = nextVis
+				vbBtn.Text = if nextVis then "VIEW BAG" else "VIEW STATS"
 			end
 		end)
 	)
 	table.insert(
 		connections,
 		bBtn.Activated:Connect(function()
-			BattleReplayer.Stop()
-			if onBackCallback ~= nil then
-				onBackCallback()
+			if exitingToPrep then
+				return
 			end
+			exitingToPrep = true
+			if resultBanner ~= nil then
+				resultBanner.Visible = false
+			end
+			if viewBagBtn ~= nil then
+				viewBagBtn.Visible = false
+			end
+			local cb = onBackCallback
+			cancelTweens()
+			local myToken = transitionToken
+			local dur = 0.28
+			tweenPos(enemyPanelRef, UDim2.fromOffset(0, -150), dur, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
+			tweenPos(enemyItemsLayer, UDim2.fromOffset(0, -186), dur, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
+			tweenPos(ctrlStripRef, UDim2.fromOffset(0, 650), dur, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
+			tweenPos(arenaRef, UDim2.fromOffset(0, 36), dur, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
+			tweenPos(heroPanelRef, UDim2.fromOffset(0, 188), dur, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
+			tweenPos(heroItemsLayer, UDim2.fromOffset(0, -252), dur, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
+			task.delay(dur + 0.02, function()
+				if transitionToken ~= myToken then
+					return
+				end
+				BattleReplayer.Stop()
+				if cb ~= nil then
+					cb()
+				end
+			end)
 		end)
 	)
 end
@@ -1047,7 +2106,16 @@ function BattleReplayer.Play(
 	eventCursor = 1
 	isPaused = false
 	isFinished = false
+	exitingToPrep = false
+	introTimer = 0.55
+	postWinDelay = 0
+	waitingForResult = false
 	shakeTimer = 0
+	playerLungeTimer = 0
+	enemyLungeTimer = 0
+	playerHitFlashTimer = 0
+	enemyHitFlashTimer = 0
+	berserkActive = false
 	if activeSpeed == 3 and not speed3xUnlocked then
 		activeSpeed = 2
 	end
@@ -1060,8 +2128,39 @@ function BattleReplayer.Play(
 	enemyBleedLock = 0
 	table.clear(playerStatuses)
 	table.clear(enemyStatuses)
+	table.clear(playerDamageBySlot)
+	table.clear(playerDefenseBySlot)
+	table.clear(playerActBySlot)
+	table.clear(enemyDamageBySlot)
+	table.clear(enemyActBySlot)
 
-	-- Style Hero 8x6 grid mask (matching HeroBagPanel bright unlocked / recessed locked contrast)
+	local roundNum = payload.round or 1
+	if topRoundLbl ~= nil then
+		topRoundLbl.Text = string.format("ROUND %d/%d", roundNum, TOTAL_CHAPTER_ROUNDS)
+	end
+	if berserkGlowFrame ~= nil then
+		berserkGlowFrame.Visible = false
+	end
+	if enemyTombstone ~= nil then
+		enemyTombstone.Visible = false
+	end
+	if viewBagBtn ~= nil then
+		viewBagBtn.Visible = false
+	end
+	if playerHitFlash ~= nil then
+		playerHitFlash.BackgroundTransparency = 1
+	end
+	if enemyHitFlash ~= nil then
+		enemyHitFlash.BackgroundTransparency = 1
+	end
+	if playerCard ~= nil then
+		playerCard.Position = UDim2.fromOffset(PLAYER_CARD_BASE_X, PLAYER_CARD_BASE_Y)
+	end
+	if enemyCard ~= nil then
+		enemyCard.Position = UDim2.fromOffset(ENEMY_CARD_BASE_X, ENEMY_CARD_BASE_Y)
+	end
+
+	-- Style Hero 8x6 grid mask (bright unlocked / recessed locked contrast)
 	local tierDef = BackpackTiers.getTier(tierId)
 	for idx = 1, Constants.GRID_MAX_CELLS do
 		local f = heroGridCells[idx]
@@ -1100,7 +2199,8 @@ function BattleReplayer.Play(
 		ENEMY_GRID_X,
 		ENEMY_GRID_Y,
 		Constants.ENEMY_GRID_COLS,
-		enemySlotPos
+		enemySlotPos,
+		enemyItemVisuals
 	)
 	populateStaticBagItems(
 		heroItemsLayer,
@@ -1108,52 +2208,154 @@ function BattleReplayer.Play(
 		HERO_GRID_X,
 		HERO_GRID_Y,
 		Constants.GRID_MAX_COLS,
-		playerSlotPos
+		playerSlotPos,
+		playerItemVisuals
 	)
 
 	FloatingTextPool.Clear()
 	ItemFlashPool.Clear()
+	resetProjectiles()
 	updateControlLabels()
-	consumeEventsUpTo(0)
 	updateHUD()
+
+	-- Seamless slide-in entry: EnemyBag slides down from top, ControlStrip slides up
+	resetPanelPositions()
+	if enemyPanelRef ~= nil then
+		enemyPanelRef.Position = UDim2.fromOffset(0, -ENEMY_H)
+	end
+	if enemyItemsLayer ~= nil then
+		enemyItemsLayer.Position = UDim2.fromOffset(0, -180)
+	end
+	if ctrlStripRef ~= nil then
+		ctrlStripRef.Position = UDim2.fromOffset(0, CTRL_Y + 24)
+	end
 	root.Visible = true
+	tweenPos(enemyPanelRef, UDim2.fromOffset(0, ENEMY_Y), 0.26, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	tweenPos(enemyItemsLayer, UDim2.fromOffset(0, 0), 0.26, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	tweenPos(ctrlStripRef, UDim2.fromOffset(0, CTRL_Y), 0.26, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+
+	if calloutBanner ~= nil and calloutLbl ~= nil then
+		calloutLbl.Text = "ROUND " .. tostring(roundNum)
+		calloutBanner.Visible = true
+	end
 
 	-- Frame-batched replay loop (single HUD update per RenderStepped)
 	renderConn = RunService.RenderStepped:Connect(function(dt: number)
 		FloatingTextPool.Step(dt)
 		ItemFlashPool.Step(dt)
+		stepProjectiles(dt)
 
+		if exitingToPrep then
+			ParallaxBackdrop.Step(dt, 140)
+			return
+		end
+
+		-- Hit flashes & lunge/shake motion
+		if playerHitFlashTimer > 0 then
+			playerHitFlashTimer = math.max(0, playerHitFlashTimer - dt)
+			if playerHitFlash ~= nil then
+				playerHitFlash.BackgroundTransparency = if playerHitFlashTimer > 0 then 0.35 else 1
+			end
+		end
+		if enemyHitFlashTimer > 0 then
+			enemyHitFlashTimer = math.max(0, enemyHitFlashTimer - dt)
+			if enemyHitFlash ~= nil then
+				enemyHitFlash.BackgroundTransparency = if enemyHitFlashTimer > 0 then 0.35 else 1
+			end
+		end
+		local pLunge = 0
+		if playerLungeTimer > 0 then
+			playerLungeTimer = math.max(0, playerLungeTimer - dt)
+			pLunge = math.round(math.sin((playerLungeTimer / 0.12) * math.pi) * 14)
+		end
+		local eLunge = 0
+		if enemyLungeTimer > 0 then
+			enemyLungeTimer = math.max(0, enemyLungeTimer - dt)
+			eLunge = -math.round(math.sin((enemyLungeTimer / 0.12) * math.pi) * 14)
+		end
+		local sx, sy = 0, 0
 		if shakeTimer > 0 then
-			shakeTimer -= dt
-			local dx = if shakeTimer > 0 then math.random(-3, 3) else 0
-			local dy = if shakeTimer > 0 then math.random(-2, 2) else 0
-			if playerCard ~= nil then
-				playerCard.Position = UDim2.fromOffset(38 + dx, 42 + dy)
+			shakeTimer = math.max(0, shakeTimer - dt)
+			if shakeTimer > 0 then
+				sx = math.random(-3, 3)
+				sy = math.random(-2, 2)
 			end
-			if enemyCard ~= nil then
-				enemyCard.Position = UDim2.fromOffset(222 - dx, 42 - dy)
+		end
+		if playerCard ~= nil then
+			playerCard.Position = UDim2.fromOffset(PLAYER_CARD_BASE_X + pLunge + sx, PLAYER_CARD_BASE_Y + sy)
+		end
+		if enemyCard ~= nil then
+			enemyCard.Position = UDim2.fromOffset(ENEMY_CARD_BASE_X + eLunge - sx, ENEMY_CARD_BASE_Y - sy)
+		end
+
+		-- Round intro phase ("ROUND X" -> "BATTLE!") before combat ticks begin
+		if introTimer > 0 then
+			introTimer = math.max(0, introTimer - dt)
+			ParallaxBackdrop.Step(dt, 18)
+			if calloutBanner ~= nil and calloutLbl ~= nil then
+				if introTimer <= 0 then
+					calloutBanner.Visible = false
+					consumeEventsUpTo(0, false)
+					updateHUD()
+				elseif introTimer <= 0.27 then
+					calloutLbl.Text = "BATTLE!"
+				end
 			end
+			return
+		end
+
+		if waitingForResult then
+			postWinDelay -= dt
+			if postWinDelay <= 0 then
+				showResult()
+			end
+			return
 		end
 
 		if not isPaused and not isFinished then
 			ParallaxBackdrop.Step(dt, 18 * activeSpeed)
 			currentTickFloat += dt * Constants.TICKS_PER_SECOND * activeSpeed
-			consumeEventsUpTo(math.floor(currentTickFloat))
+			local tickNow = math.floor(currentTickFloat)
+			consumeEventsUpTo(tickNow, false)
+			stepItemVisuals(playerItemVisuals, tickNow, dt)
+			stepItemVisuals(enemyItemVisuals, tickNow, dt)
 			updateHUD()
 		end
 	end)
 end
 
+function BattleReplayer.SetSpeed3xUnlocked(unlocked: boolean)
+	speed3xUnlocked = unlocked
+	if not unlocked and activeSpeed == 3 then
+		activeSpeed = 2
+	end
+	updateControlLabels()
+end
+
 function BattleReplayer.Stop()
+	cancelTweens()
 	if renderConn ~= nil then
 		renderConn:Disconnect()
 		renderConn = nil
 	end
+	resetPanelPositions()
+	resetProjectiles()
 	FloatingTextPool.Clear()
 	ItemFlashPool.Clear()
+	if calloutBanner ~= nil then
+		calloutBanner.Visible = false
+	end
+	if viewBagBtn ~= nil then
+		viewBagBtn.Visible = false
+	end
+	if resultBanner ~= nil then
+		resultBanner.Visible = false
+	end
 	if rootFrame ~= nil then
 		rootFrame.Visible = false
 	end
+	exitingToPrep = false
+	waitingForResult = false
 	activeReplay = nil
 	activePayload = nil
 end
@@ -1171,13 +2373,30 @@ function BattleReplayer.Destroy()
 	table.clear(heroGridStrokes)
 	table.clear(playerSlotPos)
 	table.clear(enemySlotPos)
+	table.clear(playerItemVisuals)
+	table.clear(enemyItemVisuals)
+	table.clear(projectiles)
+	table.clear(mapNodes)
+	table.clear(mapNodeStrokes)
+	table.clear(statsTabBtns)
+	table.clear(statRows)
 	if rootFrame ~= nil then
 		rootFrame:Destroy()
 	end
 	rootFrame = nil
+	enemyPanelRef = nil
+	arenaRef = nil
+	ctrlStripRef = nil
+	heroPanelRef = nil
 	enemyItemsLayer = nil
 	heroItemsLayer = nil
+	topRoundLbl = nil
 	resultBanner = nil
+	viewBagBtn = nil
+	calloutBanner = nil
+	calloutLbl = nil
+	berserkGlowFrame = nil
+	enemyTombstone = nil
 end
 
 return BattleReplayer

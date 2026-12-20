@@ -8,18 +8,6 @@ export type PendingMatch = {
 	time: number,
 }
 
-export type MatchSnapshot = {
-	token: string,
-	userId: number, -- Must be verified against player.UserId in SubPlace
-	chapterId: number,
-	round: number,
-	heroId: string,
-	backpackTier: string,
-	presetIndex: number,
-	status: "PENDING" | "CONSUMED",
-	createdAt: number,
-}
-
 export type ActiveRunState = {
 	matchId: string,
 	userId: number,
@@ -28,7 +16,36 @@ export type ActiveRunState = {
 	hearts: number,
 	gold: number,
 	rerollCount: number,
+	tierId: string?,
+	petEnergy: number?,
+	reviveUsed: boolean?,
+	reviveGemsSpent: number?,
+	rngState: number?,
+	items: { any }?,
+	shopSlots: { any }?,
+	discoveredIds: { string }?,
 	updatedAt: number,
+}
+
+export type MatchSnapshot = {
+	token: string,
+	userId: number, -- Must be verified against player.UserId in SubPlace
+	chapterId: number,
+	round: number,
+	heroId: string,
+	backpackTier: string,
+	presetIndex: number,
+	isPractice: boolean?,
+	baseMaxHp: number?,
+	baseTotalAtk: number?,
+	baseInitialBlock: number?,
+	bonusCritChance: number?,
+	gemsBalance: number?,
+	speed3xUnlocked: boolean?,
+	isResume: boolean?,
+	resumeState: ActiveRunState?,
+	status: "PENDING" | "CONSUMED",
+	createdAt: number,
 }
 
 export type LoadoutPreset = {
@@ -120,6 +137,7 @@ export type ArenaSnapshot = {
 	totalAtk: number,
 	initialBlock: number,
 	tierId: string,
+	items: { any }?,
 	updatedAt: number,
 }
 
@@ -160,6 +178,7 @@ export type PlayerProfile = {
 	energyUpdatedAt: number,
 	monthlyCardExpiresAt: number,
 	lifetimeVipOwned: boolean,
+	chapterFundOwned: boolean,
 	speed3xUnlocked: boolean,
 	bestChapter: number,
 	bestRound: number,
