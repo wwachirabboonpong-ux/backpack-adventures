@@ -22,6 +22,7 @@ export type MetaStats = {
 	maxHp: number,
 	initialBlock: number,
 	cp: number,
+	crit: number,
 }
 
 local StaminaMath = {
@@ -120,6 +121,20 @@ function StaminaMath.computeMetaStats(profile: PlayerProfile): MetaStats
 	local heroDef = MetaCatalog.HeroById[heroId] or MetaCatalog.Heroes[1]
 	local ownedHero = profile.ownedHeroes[heroId]
 	local heroStars = if ownedHero ~= nil then ownedHero.stars else 0
+	local function hasPower(id: string): boolean
+		if heroId == id then
+			return true
+		end
+		if not ownedHero or not profile.ownedHeroes[id] or MetaCatalog.HeroById[id].heroClass ~= heroDef.heroClass then
+			return false
+		end
+		for i = 1, 2 do
+			if heroStars >= 4 * i and ownedHero.skillLinks[i] == id then
+				return true
+			end
+		end
+		return false
+	end
 	local starMult = 1 + heroStars * 0.08
 
 	local heroAtk = heroDef.baseAtk * starMult
@@ -195,6 +210,10 @@ function StaminaMath.computeMetaStats(profile: PlayerProfile): MetaStats
 		end
 	end
 
+	if hasPower("beast_tamer") then
+		petAtk *= 1.10
+		petHp *= 1.10
+	end
 	-- Training flat stats
 	local tr = profile.trainingLevels
 	local trainingAtk = (tr.atk - 1) * 5
@@ -215,7 +234,8 @@ function StaminaMath.computeMetaStats(profile: PlayerProfile): MetaStats
 		(heroHp + gearHp + petHp + trainingHp + blessingBonus.flatHp)
 			* (1 + pctHpBonus + blessingBonus.pctHp + codexBonus.pctHp + p6Bonus.pctHp)
 	)
-	local initialBlock = math.round(trainingBlock + gearBlock + blessingBonus.flatBlock)
+	local initialBlock =
+		math.round((trainingBlock + gearBlock + blessingBonus.flatBlock) * (if hasPower("fighter") then 1.06 else 1))
 	local skillTierBonus = heroStars * 0.02
 	local cp = math.round((0.45 * maxHp + 2.8 * totalAtk + 0.60 * initialBlock) * (1 + skillTierBonus))
 
@@ -224,6 +244,7 @@ function StaminaMath.computeMetaStats(profile: PlayerProfile): MetaStats
 		maxHp = maxHp,
 		initialBlock = initialBlock,
 		cp = cp,
+		crit = 0.08 + blessingBonus.critChance + p6Bonus.critChance,
 	}
 end
 

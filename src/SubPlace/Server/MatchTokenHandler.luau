@@ -2,9 +2,8 @@
 -- SubPlace Multi-Place Type B Token Verification, Full Checkpoint Persistence & Reward Return.
 -- NEVER trust raw TeleportData. Always verify Snapshot.userId == player.UserId against MemoryStoreService.
 -- Atomically marks token "CONSUMED", persists full ActiveRunState checkpoint on every change and disconnect
--- (never clearing on disconnect!), and writes idempotent reward inbox entries when a run genuinely finishes.
+-- (never clearing on disconnect!), and sends ProfileStore messages for completed runs.
 
-local DataStoreService = game:GetService("DataStoreService")
 local MemoryStoreService = game:GetService("MemoryStoreService")
 local RunService = game:GetService("RunService")
 local TeleportService = game:GetService("TeleportService")
@@ -19,19 +18,38 @@ type ActiveRunState = ProfileTypes.ActiveRunState
 
 local MATCH_TOKEN_MAP = "MatchTokens_v1"
 local ACTIVE_RUN_MAP = "ActiveRuns_v1"
-local REWARD_INBOX_STORE = "MatchRewardInbox_v1"
+local Deployment = require(Shared.Configs.Deployment)
+local ProfileStore = require(game:GetService("ServerScriptService"):WaitForChild("ProfileStore")) :: any
+local rewardStore = ProfileStore.New(Deployment.Store, {})
 local ACTIVE_RUN_TTL_SEC = 2100 -- 35 minutes (spec: 30-45 min)
-local LOBBY_PLACE_ID = 0 -- Set published Lobby PlaceId when deploying live
-local MAX_INBOX_ENTRIES = 10
+local LOBBY_PLACE_ID = Deployment.Lobby
 
 local verifiedSessions: { [number]: MatchSnapshot } = {}
 local activeRunStates: { [number]: ActiveRunState } = {}
-local finalizedTokens: { [string]: boolean } = {}
+local writing: { [number]: boolean } = {}
 
 local MatchTokenHandler = {}
+local returning: { [Player]: boolean } = {}
+
+function MatchTokenHandler.ReturnToLobby(player: Player)
+	if returning[player] or LOBBY_PLACE_ID <= 0 or RunService:IsStudio() or not player.Parent then
+		return
+	end
+	returning[player] = true
+	local ok = pcall(function()
+		TeleportService:TeleportAsync(LOBBY_PLACE_ID, { player })
+	end)
+	if not ok then
+		returning[player] = nil
+	end
+end
+
+function MatchTokenHandler.ResetReturn(player: Player)
+	returning[player] = nil
+end
 
 local function isOfflineStudio(): boolean
-	return RunService:IsStudio() and game.GameId == 0
+	return RunService:IsStudio()
 end
 
 function MatchTokenHandler.VerifyAndConsume(player: Player): (boolean, MatchSnapshot?)
@@ -41,8 +59,12 @@ function MatchTokenHandler.VerifyAndConsume(player: Player): (boolean, MatchSnap
 	local rawToken = if typeof(teleportData) == "table" then teleportData.MatchToken else nil
 
 	-- Automatic Studio Play Solo fallback when launched directly without Lobby teleport
-	if isOfflineStudio() or (RunService:IsStudio() and (typeof(rawToken) ~= "string" or rawToken == "")) then
+	if isOfflineStudio() then
+		local kit = require(Shared.Engine.CombatLoadout).build(
+			require(Shared.Engine.ProfileMigrations).createDefaultProfile(os.time())
+		)
 		local fallback: MatchSnapshot = {
+			loadout = kit,
 			token = "studio_solo_" .. tostring(userId),
 			userId = userId,
 			chapterId = 1,
@@ -51,10 +73,10 @@ function MatchTokenHandler.VerifyAndConsume(player: Player): (boolean, MatchSnap
 			backpackTier = "Base",
 			presetIndex = 1,
 			isPractice = false,
-			baseMaxHp = 1800,
-			baseTotalAtk = 120,
-			baseInitialBlock = 150,
-			bonusCritChance = 0.08,
+			baseMaxHp = kit.maxHp,
+			baseTotalAtk = kit.totalAtk,
+			baseInitialBlock = kit.initialBlock,
+			bonusCritChance = kit.crit,
 			gemsBalance = 500,
 			speed3xUnlocked = false,
 			status = "CONSUMED",
@@ -65,7 +87,12 @@ function MatchTokenHandler.VerifyAndConsume(player: Player): (boolean, MatchSnap
 		return true, fallback
 	end
 
-	if typeof(rawToken) ~= "string" or rawToken == "" then
+	if
+		not Deployment.ready()
+		or game.PlaceId ~= Deployment.SubPlace
+		or typeof(rawToken) ~= "string"
+		or rawToken == ""
+	then
 		warn(string.format("[MatchTokenHandler] Missing MatchToken for %d", userId))
 		return false, nil
 	end
@@ -76,16 +103,27 @@ function MatchTokenHandler.VerifyAndConsume(player: Player): (boolean, MatchSnap
 	local ok, err = pcall(function()
 		local map = MemoryStoreService:GetSortedMap(MATCH_TOKEN_MAP)
 		map:UpdateAsync(rawToken, function(existing: any)
+			verifiedSnapshot = nil
 			if typeof(existing) ~= "table" then
 				rejectedReason = "Token not found or expired"
 				return nil
 			end
 			-- CRITICAL SECURITY CHECK: Snapshot.userId MUST match player.UserId
-			if existing.userId ~= userId then
+			if
+				existing.userId ~= userId
+				or (
+					existing.isResume
+					and (
+						typeof(existing.resumeState) ~= "table"
+						or existing.resumeState.userId ~= userId
+						or existing.resumeState.pendingOutcome ~= nil
+					)
+				)
+			then
 				rejectedReason = "UserId mismatch"
 				return nil
 			end
-			if existing.status == "CONSUMED" then
+			if existing.token ~= rawToken or existing.status ~= "PENDING" then
 				rejectedReason = "Token already consumed"
 				return nil
 			end
@@ -113,50 +151,37 @@ end
 
 function MatchTokenHandler.SaveFullCheckpoint(player: Player, checkpoint: ActiveRunState)
 	local userId = player.UserId
+	if not verifiedSessions[userId] then
+		return
+	end
+	local current = activeRunStates[userId]
+	if current and current.pendingOutcome and current ~= checkpoint then
+		return
+	end
 	activeRunStates[userId] = checkpoint
 
 	if isOfflineStudio() then
 		return
 	end
-	pcall(function()
-		local map = MemoryStoreService:GetSortedMap(ACTIVE_RUN_MAP)
-		map:SetAsync("run_" .. tostring(userId), checkpoint, ACTIVE_RUN_TTL_SEC)
-	end)
-end
-
-function MatchTokenHandler.SaveActiveRun(
-	player: Player,
-	round: number,
-	hearts: number,
-	gold: number,
-	rerollCount: number
-)
-	local snap = verifiedSessions[player.UserId]
-	local active: ActiveRunState = {
-		matchId = if snap ~= nil then snap.token else "unknown",
-		userId = player.UserId,
-		chapterId = if snap ~= nil then snap.chapterId else 1,
-		round = round,
-		hearts = hearts,
-		gold = gold,
-		rerollCount = rerollCount,
-		updatedAt = os.time(),
-	}
-	MatchTokenHandler.SaveFullCheckpoint(player, active)
-end
-
-function MatchTokenHandler.ClearActiveRun(player: Player)
-	local userId = player.UserId
-	activeRunStates[userId] = nil
-	verifiedSessions[userId] = nil
-
-	if isOfflineStudio() then
-		return
+	local attempts = if checkpoint.pendingOutcome then 3 else 1
+	for attempt = 1, attempts do
+		local ok = pcall(function()
+			local map = MemoryStoreService:GetSortedMap(ACTIVE_RUN_MAP)
+			map:SetAsync("run_" .. tostring(userId), checkpoint, ACTIVE_RUN_TTL_SEC)
+		end)
+		if ok then
+			return
+		end
+		if attempt < attempts then
+			task.wait(attempt)
+		end
 	end
-	pcall(function()
-		local map = MemoryStoreService:GetSortedMap(ACTIVE_RUN_MAP)
-		map:RemoveAsync("run_" .. tostring(userId))
-	end)
+	warn(string.format("[MatchTokenHandler] Checkpoint write failed for %d", userId))
+end
+
+function MatchTokenHandler.PendingOutcome(player: Player): HandoffSecurity.RunOutcome?
+	local active = activeRunStates[player.UserId]
+	return if active then active.pendingOutcome else nil
 end
 
 function MatchTokenHandler.ReleaseInMemoryOnly(player: Player)
@@ -173,66 +198,54 @@ function MatchTokenHandler.FinalizeRunAndReturn(
 ): boolean
 	local userId = player.UserId
 	local snap = verifiedSessions[userId]
-	local token = if snap ~= nil then snap.token else "unknown"
-	local isPractice = snap ~= nil and snap.isPractice == true
-	local rewards = HandoffSecurity.computeRunRewards(outcome, roundReached, isPractice, reviveGemsSpent)
-
-	local wroteInbox = true
-	if token ~= "unknown" and not finalizedTokens[token] then
-		if not isOfflineStudio() then
-			local ok, err = pcall(function()
-				local store = DataStoreService:GetDataStore(REWARD_INBOX_STORE)
-				store:UpdateAsync("rew_" .. tostring(userId), function(existing: any)
-					local list: { any } = if typeof(existing) == "table" then existing else {}
-					for i = 1, #list do
-						if typeof(list[i]) == "table" and list[i].matchId == token then
-							return list
-						end
-					end
-					table.insert(list, {
-						matchId = token,
-						userId = userId,
-						rewardDelta = rewards,
-						outcome = outcome,
-						ts = os.time(),
-					})
-					while #list > MAX_INBOX_ENTRIES do
-						table.remove(list, 1)
-					end
-					return list
-				end)
+	local active = activeRunStates[userId]
+	if not snap or not active or writing[userId] then
+		return false
+	end
+	writing[userId] = true
+	-- Keep one immutable result across retries, disconnect and shutdown.
+	if not active.pendingOutcome then
+		active.pendingOutcome = outcome
+		active.round = roundReached
+		active.reviveGemsSpent = reviveGemsSpent
+		active.updatedAt = os.time()
+	end
+	MatchTokenHandler.SaveFullCheckpoint(player, active)
+	local entry = {
+		matchId = active.matchId,
+		userId = userId,
+		rewardDelta = HandoffSecurity.recoveryDelta(active),
+		outcome = active.pendingOutcome,
+		ts = active.updatedAt,
+	}
+	if not isOfflineStudio() then
+		local delivered = false
+		for attempt = 1, 3 do
+			local ok, result = pcall(function()
+				return rewardStore:MessageAsync(Deployment.key(userId), entry)
 			end)
-			if not ok then
-				wroteInbox = false
-				warn(string.format("[MatchTokenHandler] Reward inbox write failed for %d: %s", userId, tostring(err)))
-			else
-				finalizedTokens[token] = true
+			if ok and result == true then
+				delivered = true
+				break
 			end
-		else
-			finalizedTokens[token] = true
-			print(
-				string.format(
-					"[MatchTokenHandler] Studio finalized %s (R%d): +%dC +%dG +%dS (spent %dG)",
-					outcome,
-					roundReached,
-					rewards.coins,
-					rewards.gems,
-					rewards.enhanceStones,
-					rewards.gemsSpent
-				)
-			)
+			if attempt < 3 then
+				task.wait(attempt)
+			end
+		end
+		if not delivered then
+			writing[userId] = nil
+			warn(string.format("[MatchTokenHandler] Reward pending for %d; checkpoint retained", userId))
+			return false
 		end
 	end
 
-	MatchTokenHandler.ClearActiveRun(player)
-
-	if LOBBY_PLACE_ID > 0 and not RunService:IsStudio() and player.Parent ~= nil then
-		pcall(function()
-			TeleportService:TeleportAsync(LOBBY_PLACE_ID, { player })
-		end)
+	-- Lobby removes the terminal checkpoint after confirming the profile write.
+	MatchTokenHandler.ReleaseInMemoryOnly(player)
+	writing[userId] = nil
+	if outcome ~= "Victory" then
+		MatchTokenHandler.ReturnToLobby(player)
 	end
-
-	return wroteInbox
+	return true
 end
 
 function MatchTokenHandler.GetVerifiedSnapshot(player: Player): MatchSnapshot?

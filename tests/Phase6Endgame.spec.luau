@@ -173,7 +173,7 @@ local bleedAttacker = BoardCompiler.compile({
 	items = {
 		{
 			uid = "bs",
-			configId = "wooden_sword",
+			configId = "training_blade",
 			gridCol = 2,
 			gridRow = 2,
 			rotation = 0,
@@ -183,8 +183,8 @@ local bleedAttacker = BoardCompiler.compile({
 		},
 	},
 	configs = {
-		wooden_sword = {
-			id = "wooden_sword",
+		training_blade = {
+			id = "training_blade",
 			name = "Bleed Blade",
 			heroClass = "Warrior",
 			rarity = "Common",

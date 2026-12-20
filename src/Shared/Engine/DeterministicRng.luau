@@ -2,6 +2,7 @@
 -- Deterministic Xorshift32 PRNG using bit32 (Server-only, Lune & Studio identical).
 
 export type Rng = {
+	getState: (self: Rng) -> number,
 	nextInt: (self: Rng) -> number,
 	nextFloat: (self: Rng) -> number,
 	chance: (self: Rng, probability: number) -> boolean,
@@ -16,6 +17,10 @@ function DeterministicRng.new(seed: number): Rng
 	end
 
 	local self = {} :: Rng
+
+	function self.getState(_self: Rng): number
+		return state
+	end
 
 	function self.nextInt(_self: Rng): number
 		local x = state

@@ -2,6 +2,8 @@
 -- Pure-Luau Profile schema versioning, migrations (v1 -> v2 -> v3), and FIFO Ring Buffers.
 -- Zero Roblox globals so headless Lune tests can validate all migrations.
 
+local Deck = require("./DeckMigration")
+local Bags = require("../Configs/BackpackTiers")
 local ProfileTypes = require("../Types/ProfileTypes")
 
 type PlayerProfile = ProfileTypes.PlayerProfile
@@ -194,12 +196,12 @@ function ProfileMigrations.createDefaultProfile(nowSec: number): PlayerProfile
 		heroBlessings = {},
 		holyFire = 2,
 		discoveredCodexIds = {
-			wooden_sword = true,
-			buckler = true,
-			whetstone = true,
-			club = true,
-			iron_fang = true,
-			hunter_bow = true,
+			training_blade = true,
+			oak_buckler = true,
+			iron_whetstone = true,
+			heavy_club = true,
+			thorn_fang = true,
+			short_bow = true,
 		},
 		claimedCodexSets = {},
 		shadowBanned = false,
@@ -293,6 +295,24 @@ function ProfileMigrations.migrate(rawProfile: any, nowSec: number): PlayerProfi
 
 	-- Final safety backfill for any missing optional field
 	fillMissing(p, defaults :: any)
+	for _, class in { "Warrior", "Ranger", "Wizard" } do
+		p.unlockedBackpackTiers[class] = Bags.fromSave(p.unlockedBackpackTiers[class])
+	end
+	local discoveries = {}
+	for id, unlocked in p.discoveredCodexIds do
+		if unlocked then
+			discoveries[Deck.id(id)] = true
+		end
+	end
+	p.discoveredCodexIds = discoveries
+	for _, preset in p.presets do
+		for i, id in preset.supplies or {} do
+			preset.supplies[i] = Deck.id(id)
+		end
+		if preset.tier ~= nil then
+			preset.tier = Bags.fromSave(preset.tier)
+		end
+	end
 	if p.chapterFundOwned == nil then
 		p.chapterFundOwned = false
 	end

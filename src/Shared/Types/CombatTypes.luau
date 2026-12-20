@@ -53,6 +53,7 @@ export type CompiledItem = {
 	targetCharge: number,
 	charge: number,
 	icdRemaining: number,
+	nextTriggerTick: number?,
 	hastePct: number,
 	bonusDmgPct: number,
 	bonusCritPct: number,
@@ -66,6 +67,7 @@ export type CompiledItem = {
 	triggerTick: number?,
 	triggeredOnce: boolean,
 	isWeapon: boolean,
+	isSpell: boolean?,
 	isPermanentGear: boolean,
 	activeSkillTier: number?,
 	activeSkillMode: string?,
@@ -75,10 +77,14 @@ export type CompiledItem = {
 	activeSkillCharge: number,
 	activatedBySocket: boolean,
 	activateTargetUids: { string },
-	listenHitSourceUids: { string },
+	effects: { CompiledStatusOnHit },
+	reactions: { CompiledStatusOnHit },
+	cleanseBleed: boolean?,
+	cleanseHealReduce: boolean?,
 }
 
 export type CombatantState = {
+	powers: { [string]: boolean }?,
 	id: string,
 	isPlayer: boolean,
 	cp: number,

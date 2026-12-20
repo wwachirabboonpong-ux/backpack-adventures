@@ -11,7 +11,8 @@ local TeleportService = game:GetService("TeleportService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local MetaCatalog = require(Shared.Configs.MetaCatalog)
+local StagePrep = require(Shared.Engine.StagePrep)
+local CombatLoadout = require(Shared.Engine.CombatLoadout)
 local ProfileTypes = require(Shared.Types.ProfileTypes)
 local ProfileMigrations = require(Shared.Engine.ProfileMigrations)
 local HandoffSecurity = require(Shared.Engine.HandoffSecurity)
@@ -27,18 +28,51 @@ local MATCH_TOKEN_MAP = "MatchTokens_v1"
 local ACTIVE_RUN_MAP = "ActiveRuns_v1"
 local REWARD_INBOX_STORE = "MatchRewardInbox_v1"
 local TOKEN_TTL_SEC = 120
-local SUBPLACE_ID = 0 -- Set published SubPlace PlaceId when deploying live
+local Deployment = require(Shared.Configs.Deployment)
+local SUBPLACE_ID = Deployment.SubPlace
 
 local pendingRecoveryByUser: { [number]: ActiveRunState? } = {}
+local recoveryBusy: { [number]: boolean } = {}
 
 local MatchHandoffService = {}
+local departing: { [Player]: string } = {}
 
-local function getBridgeMode(): HandoffSecurity.BridgeMode
-	return HandoffSecurity.resolveBridgeMode(RunService:IsStudio(), SUBPLACE_ID)
+function MatchHandoffService.IsDeparting(player: Player): boolean
+	return departing[player] ~= nil
 end
 
-local function isOfflineStudio(): boolean
-	return RunService:IsStudio() and game.GameId == 0
+function MatchHandoffService.Forget(player: Player)
+	departing[player] = nil
+	pendingRecoveryByUser[player.UserId] = nil
+	recoveryBusy[player.UserId] = nil
+end
+
+function MatchHandoffService.CancelDeparture(player: Player, token: string): boolean
+	if departing[player] ~= token then
+		return false
+	end
+	local ok, cancelled = pcall(function()
+		return MemoryStoreService:GetSortedMap(MATCH_TOKEN_MAP):UpdateAsync(token, function(current: any)
+			if not current or current.userId ~= player.UserId or current.status ~= "PENDING" then
+				return nil
+			end
+			current.status = "CANCELLED"
+			return current
+		end, TOKEN_TTL_SEC)
+	end)
+	if not ok or not cancelled or cancelled.status ~= "CANCELLED" then
+		return false
+	end
+	departing[player] = nil
+	MatchHandoffService.CheckRecoveryOnJoin(player)
+	return true
+end
+
+local function getBridgeMode(): HandoffSecurity.BridgeMode
+	return HandoffSecurity.resolveBridgeMode(
+		RunService:IsStudio(),
+		if Deployment.ready() and game.PlaceId == Deployment.Lobby then SUBPLACE_ID else 0
+	)
 end
 
 local function makeToken(): string
@@ -54,26 +88,22 @@ local function buildMatchSnapshot(
 	isResume: boolean,
 	resumeState: ActiveRunState?
 ): MatchSnapshot
-	local preset = profile.presets[profile.activePresetIndex] or profile.presets[1]
-	local heroId = if preset ~= nil then preset.heroId else "fighter"
-	local heroDef = MetaCatalog.HeroById[heroId]
-	local heroClass = if heroDef ~= nil then heroDef.heroClass else "Warrior"
-	local backpackTier = profile.unlockedBackpackTiers[heroClass] or "Base"
-	local metaStats = StaminaMath.computeMetaStats(profile)
+	local kit = if resumeState and resumeState.loadout then resumeState.loadout else CombatLoadout.build(profile)
 
 	return {
 		token = token,
 		userId = player.UserId,
 		chapterId = targetChapter,
 		round = if resumeState ~= nil then resumeState.round else 1,
-		heroId = heroId,
-		backpackTier = backpackTier,
-		presetIndex = profile.activePresetIndex,
+		heroId = kit.heroId,
+		loadout = kit,
+		backpackTier = kit.tier,
+		presetIndex = kit.presetIndex,
 		isPractice = isPractice,
-		baseMaxHp = math.max(100, math.round(metaStats.maxHp)),
-		baseTotalAtk = math.max(10, math.round(metaStats.totalAtk)),
-		baseInitialBlock = math.max(0, math.round(metaStats.initialBlock)),
-		bonusCritChance = 0.08,
+		baseMaxHp = math.max(100, math.round(kit.maxHp)),
+		baseTotalAtk = math.max(10, math.round(kit.totalAtk)),
+		baseInitialBlock = math.max(0, math.round(kit.initialBlock)),
+		bonusCritChance = kit.crit,
 		gemsBalance = profile.gems,
 		speed3xUnlocked = profile.speed3xUnlocked,
 		isResume = isResume,
@@ -84,7 +114,7 @@ local function buildMatchSnapshot(
 end
 
 function MatchHandoffService.DrainRewardInbox(player: Player): number
-	if isOfflineStudio() then
+	if RunService:IsStudio() then
 		return 0
 	end
 	local profile = ProfileManager.GetProfile(player)
@@ -128,17 +158,7 @@ function MatchHandoffService.DrainRewardInbox(player: Player): number
 	if next(handledIds) ~= nil then
 		pcall(function()
 			inboxStore:UpdateAsync(key, function(existing: any)
-				if typeof(existing) ~= "table" then
-					return nil
-				end
-				local remaining: { any } = {}
-				for i = 1, #existing do
-					local e = existing[i]
-					if typeof(e) == "table" and typeof(e.matchId) == "string" and not handledIds[e.matchId] then
-						table.insert(remaining, e)
-					end
-				end
-				return if #remaining > 0 then remaining else nil
+				return HandoffSecurity.pruneInbox(existing, handledIds)
 			end)
 		end)
 	end
@@ -164,7 +184,11 @@ function MatchHandoffService.CheckRecoveryOnJoin(player: Player): ActiveRunState
 			local map = MemoryStoreService:GetSortedMap(ACTIVE_RUN_MAP)
 			return map:GetAsync("run_" .. tostring(player.UserId))
 		end)
-		if ok and typeof(fetched) == "table" then
+		if not ok then
+			warn("Active run lookup failed; deferring recovery")
+			return nil
+		end
+		if typeof(fetched) == "table" and fetched.userId == player.UserId then
 			activeRun = fetched :: ActiveRunState
 		end
 	end
@@ -178,7 +202,10 @@ function MatchHandoffService.CheckRecoveryOnJoin(player: Player): ActiveRunState
 				local map = MemoryStoreService:GetSortedMap(MATCH_TOKEN_MAP)
 				return map:GetAsync(pending.token)
 			end)
-			if ok and typeof(snap) == "table" and snap.status == "CONSUMED" then
+			if not ok then
+				return nil
+			end
+			if typeof(snap) == "table" and snap.status == "CONSUMED" then
 				tokenConsumed = true
 			end
 		end
@@ -203,6 +230,18 @@ function MatchHandoffService.CheckRecoveryOnJoin(player: Player): ActiveRunState
 		end
 	end
 
+	if
+		activeRun
+		and (
+			activeRun.pendingOutcome or ProfileMigrations.hasInRingBuffer(profile.processedMatchIds, activeRun.matchId)
+		)
+	then
+		pendingRecoveryByUser[player.UserId] = activeRun
+		local settled = MatchHandoffService.SettleRecovery(player)
+		if settled then
+			return nil
+		end
+	end
 	pendingRecoveryByUser[player.UserId] = activeRun
 	return activeRun
 end
@@ -223,8 +262,14 @@ function MatchHandoffService.ResumeActiveRun(player: Player): (boolean, string)
 		return false, "Read-Only Safe Mode"
 	end
 	local active = pendingRecoveryByUser[player.UserId]
+	if recoveryBusy[player.UserId] then
+		return false, "Recovery in progress"
+	end
 	if active == nil then
 		return false, "No active run to resume"
+	end
+	if active.pendingOutcome then
+		return MatchHandoffService.SettleRecovery(player)
 	end
 
 	local mode = getBridgeMode()
@@ -239,23 +284,29 @@ function MatchHandoffService.ResumeActiveRun(player: Player): (boolean, string)
 
 	-- Charge 0 Energy for resume; issue a fresh 120s token carrying the full ActiveRunState checkpoint
 	local token = makeToken()
-	local resumeSnapshot = buildMatchSnapshot(player, profile, token, active.chapterId, false, true, active)
+	local resumeSnapshot =
+		buildMatchSnapshot(player, profile, token, active.chapterId, active.isPractice ~= false, true, active)
+	recoveryBusy[player.UserId] = true
 
 	local mapOk, mapErr = pcall(function()
 		local map = MemoryStoreService:GetSortedMap(MATCH_TOKEN_MAP)
 		map:SetAsync(token, resumeSnapshot, TOKEN_TTL_SEC)
 	end)
 	if not mapOk then
+		recoveryBusy[player.UserId] = nil
 		return false, "Resume token write failed: " .. tostring(mapErr)
 	end
 
 	local teleportOptions = Instance.new("TeleportOptions")
 	teleportOptions:SetTeleportData({ MatchToken = token })
+	departing[player] = token
 
 	local tpOk, tpErr = pcall(function()
 		TeleportService:TeleportAsync(SUBPLACE_ID, { player }, teleportOptions)
 	end)
+	recoveryBusy[player.UserId] = nil
 	if not tpOk then
+		MatchHandoffService.CancelDeparture(player, token)
 		return false, "Resume teleport failed: " .. tostring(tpErr)
 	end
 
@@ -263,32 +314,41 @@ function MatchHandoffService.ResumeActiveRun(player: Player): (boolean, string)
 	return true, string.format("Resuming Round %d...", active.round)
 end
 
-function MatchHandoffService.AbandonActiveRun(player: Player): (boolean, string)
+function MatchHandoffService.SettleRecovery(player: Player): (boolean, string)
 	local profile = ProfileManager.GetProfile(player)
 	local active = pendingRecoveryByUser[player.UserId]
+	if not profile or not active or recoveryBusy[player.UserId] or ProfileManager.IsReadOnly(player) then
+		return false, "Recovery unavailable"
+	end
+	local delta = HandoffSecurity.recoveryDelta(active)
+	recoveryBusy[player.UserId] = true
+	if not ProfileMigrations.hasInRingBuffer(profile.processedMatchIds, active.matchId) then
+		if not ProfileManager.ApplyMatchRewardMessage(player, active.matchId, delta) then
+			recoveryBusy[player.UserId] = nil
+			return false, "Run save failed. Please retry."
+		end
+	end
 	pendingRecoveryByUser[player.UserId] = nil
-	local mode = getBridgeMode()
-	if active ~= nil and mode == "Live" then
+	if getBridgeMode() == "Live" then
 		pcall(function()
 			local map = MemoryStoreService:GetSortedMap(ACTIVE_RUN_MAP)
 			map:RemoveAsync("run_" .. tostring(player.UserId))
 		end)
 	end
-	-- Round 1 quit refund (3 / 5 Energy)
-	if profile ~= nil and active ~= nil and active.round == 1 then
-		local prevEnergy = profile.energy
-		profile.energy += StaminaMath.QUIT_R1_REFUND
-		local saved = ProfileManager.SaveImmediate(player, true)
-		if not saved then
-			profile.energy = prevEnergy
-			return false, "Refund save failed"
-		end
+	recoveryBusy[player.UserId] = nil
+	if active.pendingOutcome then
+		return true, "Run rewards saved"
+	end
+	if delta.energyRefund > 0 then
 		return true, "Abandoned R1 (Refunded +3 EN)"
 	end
 	return true, "Run abandoned"
 end
 
 function MatchHandoffService.StartRun(player: Player, chapterId: any): (boolean, string)
+	if pendingRecoveryByUser[player.UserId] or recoveryBusy[player.UserId] then
+		return false, "Resolve your previous run first"
+	end
 	if KillSwitchService.IsDisabled("matchmakingDisabled") then
 		return false, "Matchmaking paused"
 	end
@@ -307,7 +367,10 @@ function MatchHandoffService.StartRun(player: Player, chapterId: any): (boolean,
 
 	local nowSec = os.time()
 	StaminaMath.applyOfflineRegen(profile, nowSec)
-	local targetChapter = if typeof(chapterId) == "number" then math.max(1, math.floor(chapterId)) else 1
+	if chapterId ~= 1 or profile.pendingMatch then
+		return false, "Chapter unavailable or run pending"
+	end
+	local targetChapter = 1
 	local isPractice = profile.energy < StaminaMath.CHAPTER_COST
 	local cost = if isPractice then 0 else StaminaMath.CHAPTER_COST
 
@@ -372,18 +435,39 @@ function MatchHandoffService.StartRun(player: Player, chapterId: any): (boolean,
 
 	local teleportOptions = Instance.new("TeleportOptions")
 	teleportOptions:SetTeleportData({ MatchToken = token })
+	departing[player] = token
 
 	local tpOk, tpErr = pcall(function()
 		TeleportService:TeleportAsync(SUBPLACE_ID, { player }, teleportOptions)
 	end)
 	if not tpOk then
-		profile.energy = prevEnergy
-		profile.pendingMatch = nil
-		ProfileManager.SaveImmediate(player, true)
+		MatchHandoffService.CancelDeparture(player, token)
 		return false, "Teleport failed: " .. tostring(tpErr)
 	end
 
 	return true, "Teleporting to Run..."
+end
+
+function MatchHandoffService.ConfirmStage(player: Player, draft: any): (boolean, string)
+	local profile = ProfileManager.GetProfile(player)
+	if not profile or ProfileManager.IsReadOnly(player) then
+		return false, "Profile unavailable"
+	end
+	local preset, err = StagePrep.validate(profile, draft)
+	if not preset then
+		return false, err or "Invalid loadout"
+	end
+	local index = draft.presetIndex
+	local previous, oldIndex = profile.presets[index], profile.activePresetIndex
+	profile.presets[index] = preset
+	profile.activePresetIndex = index
+	local ok, message = MatchHandoffService.StartRun(player, 1)
+	if not ok then
+		profile.presets[index] = previous
+		profile.activePresetIndex = oldIndex
+		ProfileManager.MarkDirty(player)
+	end
+	return ok, message
 end
 
 return MatchHandoffService

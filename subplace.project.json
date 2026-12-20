@@ -10,6 +10,7 @@
 		},
 		"ServerScriptService": {
 			"$className": "ServerScriptService",
+			"ProfileStore": { "$path": "vendor/ProfileStore" },
 			"SubPlaceServer": {
 				"$path": "src/SubPlace/Server"
 			}

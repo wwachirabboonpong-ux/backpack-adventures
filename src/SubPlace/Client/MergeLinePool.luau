@@ -1,9 +1,9 @@
 --!strict
 -- Pre-allocated pools for merge lines (Zero Instance Churn during drag):
---   - 15 Solid Gold bars (locked orthogonal merge pairs)
+--   - 24 Solid Gold bars (locked orthogonal merge pairs)
 --   - 72 Thin Cyan dashes (preview links shown ONLY while pressing/dragging)
 
-local GOLD_POOL_SIZE = 15
+local GOLD_POOL_SIZE = 24
 local CYAN_DASH_POOL_SIZE = 72
 local DASH_LEN = 4
 local DASH_STEP = 9 -- 4 px dash + 5 px gap
@@ -41,6 +41,16 @@ function MergeLinePool.Init(parent: Instance)
 		stroke.Thickness = 1
 		stroke.Parent = line
 
+		local core = Instance.new("Frame")
+		core.Name = "Joint"
+		core.Size = UDim2.fromOffset(5, 5)
+		core.AnchorPoint = Vector2.new(0.5, 0.5)
+		core.Position = UDim2.fromScale(0.5, 0.5)
+		core.BackgroundColor3 = Color3.fromRGB(255, 248, 181)
+		core.BorderSizePixel = 0
+		core.Rotation = 45
+		core.ZIndex = 33
+		core.Parent = line
 		line.Parent = parent
 		goldFrames[i] = line
 	end
@@ -78,7 +88,7 @@ function MergeLinePool.Render(lines: { LineSpec })
 				local midX = math.round((spec.fromPos.X + spec.toPos.X) / 2)
 				local midY = math.round((spec.fromPos.Y + spec.toPos.Y) / 2)
 				frame.Position = UDim2.fromOffset(midX, midY)
-				frame.Size = UDim2.fromOffset(math.max(6, math.round(length - 14)), 4)
+				frame.Size = UDim2.fromOffset(math.max(6, math.round(length - 16)), 3)
 				frame.Rotation = angleDeg
 				frame.Visible = true
 			end
@@ -86,8 +96,8 @@ function MergeLinePool.Render(lines: { LineSpec })
 			if length > 2 then
 				local ux = dx / length
 				local uy = dy / length
-				local dist = 2
-				while dist < length and cyanUsed < CYAN_DASH_POOL_SIZE do
+				local dist = 10
+				while dist < length - 9 and cyanUsed < CYAN_DASH_POOL_SIZE do
 					cyanUsed += 1
 					local dash = cyanDashes[cyanUsed]
 					local px = math.round(spec.fromPos.X + ux * dist)

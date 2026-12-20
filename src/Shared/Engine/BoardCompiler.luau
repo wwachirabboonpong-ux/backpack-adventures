@@ -77,10 +77,9 @@ function BoardCompiler.compile(params: CompileParams): CombatantState
 	local isEnemyGrid = params.isEnemyGrid == true
 	local maxCols = if isEnemyGrid then Constants.ENEMY_GRID_COLS else Constants.GRID_MAX_COLS
 
-	-- Solve sockets only for full player grids; enemy 6x5 keeps deterministic direct compile.
-	local synergy = if not isEnemyGrid
-		then SynergySolver.solve(params.items, params.configs, params.tierId, nil)
-		else nil
+	-- Enemy boards occupy a 6x5 subset of the full unlocked mask.
+	local synergy =
+		SynergySolver.solve(params.items, params.configs, if isEnemyGrid then "Legendary" else params.tierId, nil)
 
 	local placed: { ItemInstance } = {}
 	for i = 1, #params.items do
@@ -136,7 +135,7 @@ function BoardCompiler.compile(params: CompileParams): CombatantState
 				baseAccuracy = config.baseAccuracy,
 				alwaysHits = config.alwaysHits == true,
 				damageCoeff = config.damageCoeff or 0,
-				blockCoeff = config.blockCoeff or 0,
+				blockCoeff = (config.blockCoeff or 0) * (1 + (if eff then eff.bonusBlockPct else 0)),
 				healCoeff = config.healCoeff or 0,
 				piercing = config.piercing == true,
 				statusOnHit = statusDef,
@@ -152,8 +151,18 @@ function BoardCompiler.compile(params: CompileParams): CombatantState
 				activeSkillCharge = 0,
 				activatedBySocket = if eff ~= nil then eff.activatedBySocket else false,
 				activateTargetUids = {},
-				listenHitSourceUids = {},
+				effects = {},
+				reactions = {},
+				cleanseBleed = config.cleanseBleed,
+				cleanseHealReduce = config.cleanseHealReduce,
+				isSpell = hasTag(config.tags, "Spell"),
 			}
+			for _, effect in config.effects or {} do
+				table.insert(
+					compiled.effects,
+					{ status = effect.status :: StatusKey, stacks = effect.stacks, target = effect.target }
+				)
+			end
 			table.insert(compiledItems, compiled)
 			compiledByUid[item.uid] = compiled
 		end
@@ -170,7 +179,16 @@ function BoardCompiler.compile(params: CompileParams): CombatantState
 					if sock.role == "ActivateTarget" then
 						table.insert(src.activateTargetUids, tgt.uid)
 					elseif sock.role == "ListenHit" then
-						table.insert(tgt.listenHitSourceUids, src.uid)
+						local sockets = params.configs[src.configId].sockets
+						local reaction = if sockets then sockets[sock.socketIndex].reaction else nil
+						if reaction then
+							local effect: CombatTypes.CompiledStatusOnHit = {
+								status = reaction.status :: StatusKey,
+								stacks = reaction.stacks,
+								target = reaction.target,
+							}
+							table.insert(src.reactions, effect)
+						end
 					end
 				end
 			end

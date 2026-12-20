@@ -10,7 +10,7 @@ export type Rotation = number -- 0 | 90 | 180 | 270
 
 export type CellState = "Unlocked" | "Locked_BackpackTier" | "OutOfBounds"
 
-export type BackpackTierId = "Base" | "Rare" | "Epic" | "Legendary"
+export type BackpackTierId = "Base" | "Rare" | "Legendary"
 
 export type Rarity = "Common" | "Uncommon" | "Rare" | "Epic" | "Legendary" | "Mythic"
 
@@ -22,10 +22,14 @@ export type ItemMode = "Cooldown" | "TriggeredOnly" | "StartOfBattle" | "TimedOn
 
 export type GearSkillMode = "TimeCooldown" | "GaugeCharge" | "BerserkTrigger"
 
+export type StatusOnHitDef = { status: string, stacks: number, target: "Self" | "Enemy" }
+
 export type SocketDef = {
 	offset: CellOffset,
 	requiredTags: { string },
 	role: SocketRole,
+	bonusBlockPct: number?,
+	reaction: StatusOnHitDef?,
 	bonusHastePct: number?,
 	bonusDmgPct: number?,
 	bonusCritPct: number?,
@@ -39,18 +43,16 @@ export type ActiveSkillDef = {
 	skillId: string,
 }
 
-export type StatusOnHitDef = {
-	status: string,
-	stacks: number,
-	target: "Self" | "Enemy",
-}
-
 export type ItemConfig = {
 	id: string,
 	name: string,
 	heroClass: HeroClass,
 	rarity: Rarity,
 	basePrice: number,
+	tier: string?,
+	effects: { StatusOnHitDef }?,
+	cleanseBleed: boolean?,
+	cleanseHealReduce: boolean?,
 	tags: { string },
 	mode: ItemMode,
 	baseCooldownTicks: number, -- 0 for TriggeredOnly

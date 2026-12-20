@@ -10,6 +10,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Constants = require(Shared.Constants)
 local UITheme = require(Shared.UI.UITheme)
 
+local StagePrepScreen = require(script.Parent.StagePrepScreen)
 local LobbyAdventureTab = require(script.Parent.LobbyAdventureTab)
 local LobbyItemTab = require(script.Parent.LobbyItemTab)
 local LobbyModesTab = require(script.Parent.LobbyModesTab)
@@ -142,6 +143,11 @@ function LobbyUI.Render()
 
 	if activeTab == "ADVENTURE" then
 		LobbyAdventureTab.Render(layer, state, {
+			openPrep = function()
+				if rootFrame then
+					StagePrepScreen.Open(rootFrame, state, emit)
+				end
+			end,
 			emit = emit,
 			appendChat = LobbyUI.AppendChatLine,
 			getChatText = getChatText,
@@ -224,6 +230,7 @@ end
 
 function LobbyUI.SetState(state: { [string]: any })
 	currentState = state
+	StagePrepScreen.Sync(state)
 	LobbyUI.Render()
 end
 
@@ -387,6 +394,7 @@ function LobbyUI.Init(safeViewport: Frame, onAction: (string, any?) -> ())
 end
 
 function LobbyUI.Destroy()
+	StagePrepScreen.Close()
 	table.clear(navButtons)
 	table.clear(navIndicators)
 	if rootFrame ~= nil then

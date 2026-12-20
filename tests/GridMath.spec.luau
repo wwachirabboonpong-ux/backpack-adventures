@@ -55,11 +55,12 @@ end
 
 -- 1. BackpackTiers exact counts & strict supersets
 check(BackpackTiers.getTier("Base").unlockedCount == 24, "Base must have 24 cells")
-check(BackpackTiers.getTier("Rare").unlockedCount == 32, "Rare must have 32 cells")
-check(BackpackTiers.getTier("Epic").unlockedCount == 38, "Epic must have 38 cells")
+check(BackpackTiers.getTier("Rare").unlockedCount == 36, "Rare must have 36 cells")
+check(BackpackTiers.fromSave("Epic") == "Legendary", "Preserve all 38 legacy cells")
 check(BackpackTiers.getTier("Legendary").unlockedCount == 48, "Legendary must have 48 cells")
 
-local tierOrder = { "Base", "Rare", "Epic", "Legendary" }
+local tierOrder = BackpackTiers.getAllTierIds()
+check(#tierOrder == 3, "three bag tiers")
 for t = 1, #tierOrder - 1 do
 	local smaller = BackpackTiers.getTier(tierOrder[t] :: any)
 	local larger = BackpackTiers.getTier(tierOrder[t + 1] :: any)
@@ -70,6 +71,17 @@ for t = 1, #tierOrder - 1 do
 				tierOrder[t] .. " must be subset of " .. tierOrder[t + 1] .. " at idx " .. tostring(idx)
 			)
 		end
+	end
+end
+
+-- Existing saves must keep their original coordinates, including outer columns.
+for i = 1, 48 do
+	local col, row = GridMath.fromRowMajorIndex(i)
+	local wide = row >= 2 and row <= 5
+	local rare = BackpackTiers.getTier("Rare")
+	check(rare.mask[i] == (wide or col == 4 or col == 5), "36-slot silhouette at " .. i)
+	if wide or (row == 1 and col >= 2 and col <= 7) then
+		check(BackpackTiers.getTier(BackpackTiers.fromSave("Epic")).mask[i], "retired Epic cell " .. i)
 	end
 end
 

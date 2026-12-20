@@ -1,8 +1,9 @@
 --!strict
 -- Lobby Place Client entrypoint (Phase 4: 360x640 Full-Screen + 5-Tab UI + TextChatService).
-
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local installTeleportScreen = require(ReplicatedStorage.Shared.UI.TeleportScreen)
+installTeleportScreen("Preparing your adventure...")
 local TextChatService = game:GetService("TextChatService")
 local Workspace = game:GetService("Workspace")
 

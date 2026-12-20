@@ -9,6 +9,8 @@ local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Deck = require(Shared.Engine.DeckMigration)
+local Bags = require(Shared.Configs.BackpackTiers)
 local ItemCatalog = require(Shared.Configs.ItemCatalog)
 local MetaCatalog = require(Shared.Configs.MetaCatalog)
 local Phase5Catalog = require(Shared.Configs.Phase5Catalog)
@@ -280,6 +282,12 @@ function ArenaService.FightOpponent(player: Player, snapshotId: any): ActionResu
 		then opp.items :: { ItemInstance }
 		else HandoffSecurity.buildClassArenaLoadout(classForHero(opp.heroId), opp.rating >= 1050, "ea")
 
+	-- Old snapshots can contain retired IDs. Work on copies so cached opponents stay immutable.
+	eItems = table.clone(eItems)
+	for i, item in eItems do
+		eItems[i] = table.clone(item)
+	end
+	Deck.restore(eItems, Bags.fromSave(opp.tierId))
 	local pState = BoardCompiler.compile({
 		id = player.Name,
 		isPlayer = true,
@@ -295,8 +303,8 @@ function ArenaService.FightOpponent(player: Player, snapshotId: any): ActionResu
 		stats = eStats,
 		items = eItems,
 		configs = ItemCatalog.ById,
-		tierId = (opp.tierId or "Base") :: any,
-		isEnemyGrid = true,
+		tierId = Bags.fromSave(opp.tierId),
+		isEnemyGrid = false,
 	})
 
 	local seed = bit32.bxor(player.UserId, os.time() + opp.userId)

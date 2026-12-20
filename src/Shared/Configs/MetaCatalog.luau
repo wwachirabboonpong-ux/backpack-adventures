@@ -680,7 +680,6 @@ local QUESTS: { QuestDef } = table.freeze({
 local BACKPACK_TIER_COSTS = table.freeze({
 	Base = 0,
 	Rare = 1500, -- Coins
-	Epic = 4000, -- Coins
 	Legendary = 900, -- Gems (or Gamepass)
 })
 

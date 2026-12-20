@@ -1,5 +1,5 @@
 --!strict
--- Code-driven Item Codex Modal (Virtual 360x640, 30 items, class filter, 3 discovery states).
+-- Code-driven Item Codex Modal (Virtual 360x640, 96 items, class filter, 3 discovery states).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -26,7 +26,7 @@ local FILTERS = { "All", "Warrior", "Ranger", "Wizard", "Neutral" }
 local CodexModal = {}
 
 local overlay: Frame? = nil
-local gridFrame: Frame? = nil
+local gridFrame: ScrollingFrame? = nil
 local countLabel: TextLabel? = nil
 local filterBtns: { TextButton } = {}
 local connections: { RBXScriptConnection } = {}
@@ -44,7 +44,7 @@ local function rebuildCards()
 	end
 
 	local cols = 5
-	local cellW = 58
+	local cellW = 57
 	local cellH = 54
 	local gapX = 5
 	local gapY = 5
@@ -87,7 +87,7 @@ local function rebuildCards()
 			lbl.Position = UDim2.fromOffset(2, 2)
 			lbl.Size = UDim2.fromOffset(cellW - 4, cellH - 4)
 			lbl.Font = Enum.Font.Code
-			lbl.TextSize = 8
+			lbl.TextSize = 9
 			lbl.TextWrapped = true
 			lbl.TextColor3 = if isDisc then COLOR_TEXT else COLOR_MUTED
 			lbl.Text = if isDisc then cfg.name else "???"
@@ -96,6 +96,8 @@ local function rebuildCards()
 		end
 	end
 
+	parent.CanvasSize = UDim2.fromOffset(0, math.ceil(shown / cols) * (cellH + gapY) + 4)
+	parent.CanvasPosition = Vector2.zero
 	if countLabel ~= nil then
 		countLabel.Text = string.format("CODEX  (%d / %d)", discoveredCount, #ItemCatalog.Order)
 	end
@@ -141,12 +143,14 @@ function CodexModal.Init(safeViewport: Frame)
 	title.Font = Enum.Font.Code
 	title.TextSize = 14
 	title.TextColor3 = COLOR_GOLD
-	title.Text = "CODEX  (0 / 30)"
+	title.Text = "CODEX  (0 / 96)"
 	title.ZIndex = 62
 	title.Parent = panel
 	countLabel = title
 
-	local grid = Instance.new("Frame")
+	local grid = Instance.new("ScrollingFrame")
+	grid.ScrollBarThickness = 3
+	grid.ScrollingDirection = Enum.ScrollingDirection.Y
 	grid.Name = "GridArea"
 	grid.Position = UDim2.fromOffset(6, 42)
 	grid.Size = UDim2.fromOffset(316, 396)

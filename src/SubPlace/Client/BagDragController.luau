@@ -1,7 +1,7 @@
 --!strict
 -- Custom Pointer State Machine (UserInputService + ScreenToVirtual) for Phase 3.
 -- Supports:
---   - Tap vs Drag (<0.18s, <8px), Touch Lift Offset (+52 Virtual px upward)
+--   - Tap vs Drag (movement threshold), Touch Lift Offset (+52 Virtual px upward)
 --   - 4-way rotation (R / Right-Click / 2nd Touch / Rotate button)
 --   - Live Gold locked merge lines updating dynamically during drag
 --   - Thin Cyan dashed preview lines & Synergy Sockets shown ONLY while pressing/dragging
@@ -15,6 +15,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Constants = require(Shared.Constants)
 local BackpackTiers = require(Shared.Configs.BackpackTiers)
 local ItemCatalog = require(Shared.Configs.ItemCatalog)
+local Geometry = require(Shared.Engine.BagGeometry)
 local GridMath = require(Shared.Engine.GridMath)
 local SynergySolver = require(Shared.Engine.SynergySolver)
 local MergeEngine = require(Shared.Engine.MergeEngine)
@@ -54,13 +55,15 @@ local BagDragController = {}
 local itemsRef: { ItemInstance } = {}
 local shopSlotsRef: { any } = {}
 local currentGold = 0
+local serverPairs: { MergeEngine.LockedMergePair }? = nil
 local callbacksRef: DragCallbacks? = nil
 local connections: { RBXScriptConnection } = {}
 local dragState: DragState = "Idle"
 local dragSource: DragSource = "Board"
 local activeInput: InputObject? = nil
 local isTouchDrag = false
-local pressStartTime = 0
+local inspectedSlot: number? = nil
+local shopPreview: ItemInstance? = nil
 local pressStartVirtual = Vector2.new(0, 0)
 local dragVirtualPos = Vector2.new(0, 0)
 local activeItem: ItemInstance? = nil
@@ -69,6 +72,7 @@ local selectedUid: string? = nil
 local workingRotation = 0
 local lastValid: SavedPlacement? = nil
 local tierOrder = BackpackTiers.getAllTierIds()
+local tierLimit = 1
 local inputEnabled = true
 
 local SHOP_PREVIEW_UID = "__shop_drag_preview__"
@@ -140,24 +144,38 @@ end
 
 local function updateMergeLines(boardItems: { ItemInstance }, focusItem: ItemInstance?, overrideFocusCenter: Vector2?)
 	local lines: { MergeLinePool.LineSpec } = {}
-	local lockedPairs =
-		MergeEngine.findLockedPairs(boardItems, ItemCatalog.ById, if focusItem ~= nil then focusItem.uid else nil)
+	local lockedPairs = if boardItems == itemsRef and serverPairs
+		then serverPairs
+		else MergeEngine.findLockedPairs(
+			boardItems,
+			ItemCatalog.ById,
+			if focusItem ~= nil then focusItem.uid else nil
+		)
 	for i = 1, #lockedPairs do
 		local pair = lockedPairs[i]
 		local itemA = findItemByUid(pair.uidA, boardItems)
 		local itemB = findItemByUid(pair.uidB, boardItems)
 		if itemA ~= nil and itemB ~= nil then
-			local posA = if focusItem ~= nil
-					and itemA.uid == focusItem.uid
-					and overrideFocusCenter ~= nil
-				then overrideFocusCenter
-				else getItemCenterVirtual(itemA)
-			local posB = if focusItem ~= nil
-					and itemB.uid == focusItem.uid
-					and overrideFocusCenter ~= nil
-				then overrideFocusCenter
-				else getItemCenterVirtual(itemB)
-			table.insert(lines, { fromPos = posA, toPos = posB, kind = "Gold" })
+			local ca, cb = Geometry.contact(
+				GridMath.getOccupiedCells(
+					ItemCatalog.get(itemA.configId).footprint,
+					itemA.rotation,
+					itemA.gridCol,
+					itemA.gridRow
+				),
+				GridMath.getOccupiedCells(
+					ItemCatalog.get(itemB.configId).footprint,
+					itemB.rotation,
+					itemB.gridCol,
+					itemB.gridRow
+				)
+			)
+			if ca and cb then
+				local origin, cs = HeroBagPanel.GetGridOriginVirtual(), HeroBagPanel.GetCellSize()
+				local posA = origin + Vector2.new((ca.col - 0.5) * cs, (ca.row - 0.5) * cs)
+				local posB = origin + Vector2.new((cb.col - 0.5) * cs, (cb.row - 0.5) * cs)
+				table.insert(lines, { fromPos = posA, toPos = posB, kind = "Gold" })
+			end
 		end
 	end
 
@@ -325,11 +343,31 @@ local function refreshStaticBoard()
 	updateMergeLines(itemsRef, nil, nil)
 
 	local sel = findItemByUid(selectedUid)
+	if shopPreview and inspectedSlot then
+		local slot = shopSlotsRef[inspectedSlot]
+		if slot and not slot.sold and slot.configId == shopPreview.configId then
+			shopPreview.actualPaidPrice = slot.price
+			HeroBagPanel.UpdateInspector(shopPreview, ItemCatalog.get(shopPreview.configId), nil)
+			return
+		end
+		inspectedSlot = nil
+		shopPreview = nil
+	end
 	if sel ~= nil then
 		HeroBagPanel.UpdateInspector(sel, ItemCatalog.get(sel.configId), synergy.statsByUid[sel.uid])
 	else
 		HeroBagPanel.UpdateInspector(nil, nil, nil)
 	end
+end
+
+local function closeInspector()
+	if dragState ~= "Idle" then
+		return
+	end
+	selectedUid = nil
+	shopPreview = nil
+	inspectedSlot = nil
+	refreshStaticBoard()
 end
 
 local function updateDragPreview()
@@ -482,7 +520,18 @@ local function endDrag()
 		local rotToUse = workingRotation
 		clearDragState()
 
-		if wasDragging and slotIdx ~= nil and callbacksRef ~= nil then
+		if not wasDragging then
+			selectedUid = nil
+			if inspectedSlot == slotIdx then
+				closeInspector()
+				return
+			end
+			inspectedSlot = slotIdx
+			shopPreview = item
+			refreshStaticBoard()
+			return
+		end
+		if slotIdx ~= nil and callbacksRef ~= nil then
 			if isOverStorage(lifted) then
 				local sx, sy = clampToStorage(lifted, bw, bh)
 				AudioController.PlaySFX("ui_buy", false, 1)
@@ -506,8 +555,8 @@ local function endDrag()
 						inHoldingTray = false,
 					})
 				else
-					-- Auto-fit free grid cell or overflow to Side Storage on server
-					callbacksRef.onBuyShopSlot({ slotIndex = slotIdx })
+					-- A red or locked drop target must never charge for a different placement.
+					HeroBagPanel.UpdateInspector(nil, nil, nil)
 				end
 			end
 		end
@@ -523,7 +572,7 @@ local function endDrag()
 	end
 
 	if dragState == "Pressed" then
-		selectedUid = item.uid
+		selectedUid = if selectedUid == item.uid then nil else item.uid
 		clearDragState()
 		refreshStaticBoard()
 		return
@@ -597,6 +646,7 @@ function BagDragController.Init(callbacks: DragCallbacks)
 	BagDragController.Destroy()
 	callbacksRef = callbacks
 
+	HeroBagPanel.OnCloseInspector(closeInspector)
 	HeroBagPanel.OnRotateButtonActivated(rotateActiveItem)
 	HeroBagPanel.OnTierCycleActivated(function()
 		if dragState ~= "Idle" or not inputEnabled then
@@ -606,11 +656,11 @@ function BagDragController.Init(callbacks: DragCallbacks)
 		local nextIndex = 1
 		for i = 1, #tierOrder do
 			if tierOrder[i] == current then
-				nextIndex = (i % #tierOrder) + 1
+				nextIndex = (i % tierLimit) + 1
 				break
 			end
 		end
-		if callbacksRef ~= nil then
+		if callbacksRef ~= nil and tierOrder[nextIndex] ~= current then
 			callbacksRef.onCycleTier(tierOrder[nextIndex])
 		end
 	end)
@@ -619,6 +669,10 @@ function BagDragController.Init(callbacks: DragCallbacks)
 		connections,
 		UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: boolean)
 			if not inputEnabled then
+				return
+			end
+			if input.KeyCode == Enum.KeyCode.ButtonB and not gameProcessed then
+				closeInspector()
 				return
 			end
 			if input.KeyCode == Enum.KeyCode.R then
@@ -652,11 +706,12 @@ function BagDragController.Init(callbacks: DragCallbacks)
 			local hitItem = hitTestItem(virtualPos)
 
 			if hitItem ~= nil then
+				inspectedSlot = nil
+				shopPreview = nil
 				dragState = "Pressed"
 				dragSource = "Board"
 				activeInput = input
 				isTouchDrag = input.UserInputType == Enum.UserInputType.Touch
-				pressStartTime = os.clock()
 				pressStartVirtual = virtualPos
 				dragVirtualPos = virtualPos
 				activeItem = hitItem
@@ -682,9 +737,13 @@ function BagDragController.Init(callbacks: DragCallbacks)
 
 			-- Check Shop Card Drag-to-Buy (upper area above Buy/Lock buttons)
 			local shopIdx = HeroBagPanel.HitTestShopSlot(virtualPos)
+			if shopIdx == nil and virtualPos.Y >= 188 and virtualPos.Y < 412 then
+				closeInspector()
+				return
+			end
 			if shopIdx ~= nil then
 				local slot = shopSlotsRef[shopIdx]
-				if slot ~= nil and not slot.sold and slot.configId ~= nil and currentGold >= slot.price then
+				if slot ~= nil and not slot.sold and slot.configId ~= nil then
 					local fakeItem: ItemInstance = {
 						uid = SHOP_PREVIEW_UID,
 						configId = slot.configId,
@@ -700,7 +759,6 @@ function BagDragController.Init(callbacks: DragCallbacks)
 					draggingShopSlot = shopIdx
 					activeInput = input
 					isTouchDrag = input.UserInputType == Enum.UserInputType.Touch
-					pressStartTime = os.clock()
 					pressStartVirtual = virtualPos
 					dragVirtualPos = virtualPos
 					activeItem = fakeItem
@@ -734,14 +792,25 @@ function BagDragController.Init(callbacks: DragCallbacks)
 
 			if dragState == "Pressed" then
 				local dist = (virtualPos - pressStartVirtual).Magnitude
-				local elapsed = os.clock() - pressStartTime
-				if dist >= Constants.TAP_MAX_MOVE_PX or elapsed >= Constants.TAP_MAX_DURATION_SEC then
+				if
+					Geometry.canDrag(
+						dist,
+						Constants.TAP_MAX_MOVE_PX,
+						if dragSource == "Shop" and activeItem then activeItem.actualPaidPrice else nil,
+						currentGold
+					)
+				then
+					shopPreview = nil
+					inspectedSlot = nil
+					selectedUid = nil
 					dragState = "Dragging"
 					if dragSource == "Shop" then
 						HeroBagPanel.SetDraggingMode(true, nil, true)
 					else
 						local sellVal = if activeItem ~= nil
-							then math.max(1, math.floor(activeItem.actualPaidPrice * 0.5))
+							then (if activeItem.isPermanentGear
+								then 1
+								else math.max(1, math.floor(activeItem.actualPaidPrice * 0.5)))
 							else nil
 						HeroBagPanel.SetDraggingMode(true, sellVal, false)
 					end
@@ -778,16 +847,20 @@ function BagDragController.ApplyServerState(
 	items: { ItemInstance },
 	shopSlots: { any },
 	tierId: BackpackTierId,
-	gold: number?
+	gold: number?,
+	unlockedTier: BackpackTierId?,
+	lockedPairs: { MergeEngine.LockedMergePair }?
 )
 	if dragState ~= "Idle" then
 		return
 	end
 	itemsRef = items
+	serverPairs = lockedPairs
 	shopSlotsRef = shopSlots or {}
 	if gold ~= nil then
 		currentGold = gold
 	end
+	tierLimit = table.find(tierOrder, unlockedTier or tierId) or 1
 	HeroBagPanel.SetBackpackTier(tierId)
 	if selectedUid ~= nil and findItemByUid(selectedUid) == nil then
 		selectedUid = nil
@@ -797,8 +870,11 @@ end
 
 function BagDragController.SetEnabled(enabled: boolean)
 	inputEnabled = enabled
-	if not enabled and dragState ~= "Idle" then
-		clearDragState()
+	if not enabled then
+		if dragState ~= "Idle" then
+			clearDragState()
+		end
+		closeInspector()
 	end
 end
 
@@ -807,6 +883,8 @@ function BagDragController.Destroy()
 		connections[i]:Disconnect()
 	end
 	table.clear(connections)
+	shopPreview = nil
+	inspectedSlot = nil
 	clearDragState()
 	selectedUid = nil
 end

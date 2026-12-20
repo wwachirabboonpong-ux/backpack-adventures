@@ -193,18 +193,12 @@ function LobbyShopTab.Render(container: Frame, state: { [string]: any }, cb: Sho
 		)
 
 		local tiers = {
+			{ id = "Base", slots = "24 Slots", desc = "Starter pack", cost = "FREE", variant = "SecondaryStone" },
 			{
 				id = "Rare",
-				slots = "32 Slots",
-				desc = "Expands outer side columns",
+				slots = "36 Slots",
+				desc = "Full width and two center pockets",
 				cost = "1,500 COINS",
-				variant = "SecondaryStone",
-			},
-			{
-				id = "Epic",
-				slots = "38 Slots",
-				desc = "Adds top & bottom corners",
-				cost = "4,000 COINS",
 				variant = "AccentPurple",
 			},
 			{
@@ -217,6 +211,7 @@ function LobbyShopTab.Render(container: Frame, state: { [string]: any }, cb: Sho
 		}
 		for i = 1, #tiers do
 			local t = tiers[i]
+			local owned = i == 1 or curTier == "Legendary" or curTier == t.id
 			local card = UITheme.makePanel(
 				container,
 				"Bag_" .. t.id,
@@ -246,7 +241,7 @@ function LobbyShopTab.Render(container: Frame, state: { [string]: any }, cb: Sho
 			UITheme.makeButton(
 				card,
 				"Buy_" .. t.id,
-				"UNLOCK  (" .. t.cost .. ")",
+				if owned then "OWNED" else "UNLOCK  (" .. t.cost .. ")",
 				14,
 				62,
 				312,
@@ -254,7 +249,9 @@ function LobbyShopTab.Render(container: Frame, state: { [string]: any }, cb: Sho
 				t.variant :: any,
 				10,
 				function()
-					cb.emit("BuyBackpackTier", t.id)
+					if not owned then
+						cb.emit("BuyBackpackTier", t.id)
+					end
 				end,
 				4
 			)

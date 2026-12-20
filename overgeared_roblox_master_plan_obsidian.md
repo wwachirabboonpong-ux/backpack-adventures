@@ -20,7 +20,7 @@ updated: 2026-12-20
 > [!info] Scope & Golden Constraints (v3.5)
 > - **Language & Platform (MVP):** ล็อกเป็น **English-Only** (ใช้ Pixel Font อังกฤษคมชัด 100%) และรองรับ **Mobile / Tablet / PC** (ปิด Console ช่วง MVP)
 > - **Visuals:** 2D Pixel Art แท้ (`Enum.ResamplerMode.Pixelated`, 1px Edge Extrude + 2px Padding, `math.round()` พิกัดลงล็อก, Virtual $360 \times 640$ (`9:16`) + Pillar Backdrop + `ScreenInsets` หลบรอยบาก, `Players.CharacterAutoLoads = false`)
-> - **Backpack & Merge:** ทำ Pixel Art แยกตามขนาดกระเป๋า 4 ระดับ (`Base 24` / `Rare 32` / `Epic 38` / `Legendary 48` ช่อง) + **Free-Form Side Storage** (พื้นที่พักของลายทแยง ไม่มีเส้นตาราง วางพักได้ทุกทรง เก็บข้ามรอบได้แต่ไม่ทำงานในไฟต์), **Deferred Orthogonal Merge** (4 ทิศ ห้ามเฉียง + Explicit Pair Locking + Overflow Queue), Dual-Bag Live Battle, **ไม่มี Combat Stamina**
+> - **Backpack & Merge:** ทำ Pixel Art แยกตามขนาดกระเป๋า 3 ระดับ (`Base 24` / `Rare 36` / `Legendary 48` ช่อง) + **Free-Form Side Storage** (พื้นที่พักของลายทแยง ไม่มีเส้นตาราง วางพักได้ทุกทรง เก็บข้ามรอบได้แต่ไม่ทำงานในไฟต์), **Deferred Orthogonal Merge** (4 ทิศ ห้ามเฉียง + Explicit Pair Locking + Overflow Queue), Dual-Bag Live Battle, **ไม่มี Combat Stamina**
 > - **Combat Engine:** Server-Authoritative แบบ **Integer Tick ล้วน 100%** ($1\text{ Tick} = 50\text{ms}$), ห้ามใช้ `pairs()`, Dynamic `buffer`, และ `CombatFuzzTester` 10,000 รอบ
 > - **Server Architecture (Type B):** แยก **Lobby Place (Full Write Authority)** กับ **In-Game Sub-Place (Pooled Public Server 15–25 คน/ห้อง + Read-Only Snapshot + `MessageAsync` Ledger)** ส่งข้อมูลข้าม Place ด้วย `MemoryStoreService` `MatchToken`
 > - **Monetization:** ตัดระบบดูโฆษณาและปุ่ม `+1G` ออกทั้งหมด เปลี่ยนช่องทางเสริม/โควตาเพิ่มเป็น **Robux** (Gamepasses + DevProducts) และแสดง `% Drop Rate` ทศนิยมชัดเจนทุกตู้สุ่ม
@@ -77,9 +77,9 @@ updated: 2026-12-20
 | **2. Stage Prep (Pre-Run)** `[Meta Core]` | `10%`: `Best Round`, ชื่อด่าน, Energy, **Stage Modifier Icons** 2 ช่อง | **แท็บ Hero/Gear (`38%`):** ซ้ายฮีโร่+CP vs ขวา **Node Map 12 Round** + ธง Best Round + บอส+Gimmick (แท็บ Gear ซ้อนช่อง Gear $3\times2$)<br>**แท็บ Pet/Supplies (`60%`):** ย่อ Stage เพื่อกางกระเป๋า, การ์ด `BACKPACK`, Pet 3 ช่อง, เกจ `Supply Ability` | ลิ้นชัก 4 แท็บ (`Hero` / `Gear` / `Pet` / `Supplies` แบ่งกล่องตามราคา `2`, `3` ด้วยทรง Grid จริง) → Footer (`←`, `START ⚡5`, `1 Preset ▸`) |
 | **3. ITEM (`HERO`/`GEAR`/`PET`)** `[Meta Core]` | `6%`: ซ้าย `1 Preset ▸ ✎` (2 ช่อง), ขวา `Gems` | **`HERO`:** กริด 4 คอลัมน์แบ่ง 3 คลาส<br>**`GEAR`:** แท่นฮีโร่ล้อม 6 ช่อง (`1 Weapon`, `1 Shield`, `2 Rings`, `2 Gloves` + `Slot LV.XX`) + `HP/ATK/Initial Block` + `MERGE` + `Disassembly/Craft` (Ch.50+) → คลัง 5 คอลัมน์ (Virtualized)<br>**`PET`:** แท่น 3 ช่อง (ช่อง 3 ล็อก) + 3 ค่าพลัง → คลัง 4 คอลัมน์ | `16%`: Sub-Tab `HERO / GEAR / PET` ซ้อนบน Bottom Nav 5 แท็บ |
 | **4. PROGRESSION (`TRAINING`/`ARTIFACT`)** `[Meta Core / Post-Launch]` | `6%`: ขวาแสดง `Coins` หรือ `Holy Fire / Gems` | **`TRAINING` (`52%`):** เส้นไต่ระดับแนวตั้ง (ตัน `LV.1500`), หมุดเลื่อนยศทุก 30 ขั้น, หีบเหรียญ<br>**`ARTIFACT` `[Post-Launch]`:** แท่น `Pray` (1x/5x + Pity 50) + คลัง Artifact (`★0–10`) + `Restore` | **`TRAINING` (`42%`):** 3 ค่าพลัง → การ์ดอัป 3 ช่อง (`HP` / `ATK` / `INITIAL BLOCK` มี Tier-Lock `MAX`) → Sub-Tab `TRAINING / ARTIFACT` → Bottom Nav |
-| **5. In-Run Prep (จัดกระเป๋า)** `[MVP]` | `5.6% (36 px)`: ชื่อด่าน + `1/12` + Hearts (`♥♥♥`) + Settings `⚙` | **Stage (`23.8% / 152 px`):** ฮีโร่+Block/HP ซ้าย vs ศัตรู+HP+ปุ่มส่องกระเป๋าขวา<br>**HeroBagPanel (`35.0% / 224 px`, Cell `28×28`):** ฝาบน `▤`, เกจ **`◆ 5/5`** Pet Energy, Pet 3 ช่อง / ตัวกระเป๋าซ้าย (Art แยก 4 ขนาด) + ขวา **Free-Form Side Storage** (ลายเส้นทแยง ไม่มีเส้นตาราง) | **Shop (`23.8% / 152 px`):** 4 แท่นเปลี่ยนสีตาม Rarity + `[🪙 X] [🔒]` แยกรายช่อง + เรตดรอปสด (`80%/20%/0%/0%`) + `↻1G` *(ไม่มีปุ่ม +1G)*<br>**Footer (`11.8% / 76 px`):** Gold, Map, **`START BATTLE`** (เปลี่ยนเป็น `Drag to Sell 🪙 +X` ตอนลาก), Codex *(รวม `640 px`)* |
+| **5. In-Run Prep (จัดกระเป๋า)** `[MVP]` | `5.6% (36 px)`: ชื่อด่าน + `1/12` + Hearts (`♥♥♥`) + Settings `⚙` | **Stage (`23.8% / 152 px`):** ฮีโร่+Block/HP ซ้าย vs ศัตรู+HP+ปุ่มส่องกระเป๋าขวา<br>**HeroBagPanel (`35.0% / 224 px`, Cell `28×28`):** ฝาบน `▤`, เกจ **`◆ 5/5`** Pet Energy, Pet 3 ช่อง / ตัวกระเป๋าซ้าย (Art แยก 3 ขนาด) + ขวา **Free-Form Side Storage** (ลายเส้นทแยง ไม่มีเส้นตาราง) | **Shop (`23.8% / 152 px`):** 4 แท่นเปลี่ยนสีตาม Rarity + `[🪙 X] [🔒]` แยกรายช่อง + เรตดรอปสด (`80%/20%/0%`) + `↻1G` *(ไม่มีปุ่ม +1G)*<br>**Footer (`11.8% / 76 px`):** Gold, Map, **`START BATTLE`** (เปลี่ยนเป็น `Drag to Sell 🪙 +X` ตอนลาก), Codex *(รวม `640 px`)* |
 | **6. In-Run Battle (Live)** `[MVP]` | `5.6% (36 px)`: ชื่อด่าน + `1/12` + Settings `⚙` | **EnemyBagPanel (`22.5% / 144 px`, Cell `24×24`):** กระเป๋าศัตรู ($6\times5$) สไลด์เปิดด้านบน<br>**ArenaStage (`35.3% / 226 px`):** Nameplate+CP 2 ฝั่ง, แอนิเมชันสู้, แถบ Block / Cushion / **HP + เส้น HP Cap + `[Bleed]`** / Buff Stack<br>**Control Strip (`5.3% / 34 px`):** นาฬิกานับถอยหลัง `⏱ 30:00 → 00:00` (แดงช่วง `10s` สุดท้าย = `Berserk`) + `||` (Pause), `▶` (`1x`), `>` (`2x`), **`🔒` (`3x` ล็อกปลดด้วย Gamepass)**, **`Skip Battle`** | **HeroBagPanel (`31.3% / 200 px`, Cell `24×24`):** กระเป๋าแสดงแฟลชขาวและตัวเลขเด้งบน `SourceItemUID` + พื้นที่ Side Storage ด้านขวาแปลงเป็น **Live Buff/Debuff Panel** *(รวม `640 px`)* |
-| **7. Shop (Meta)** `[Meta Core]` | `6%`: Gems / Keys | 5 Sub-tabs (`Equipment` / `Packages` / `Resources` / `Cards` / `Funds`): กระเป๋า 3 คลาส (`32/38/48 ช่อง`), `Special Treasure Chest` (3 วัน, 6 S-Epic, Pity `10/40`, สะสม `180`), ตู้มาตรฐาน, `Pet Nest` — **โชว์ `% Drop Rate` ทศนิยมชัดเจนทุกตู้** | Bottom Nav 5 แท็บ |
+| **7. Shop (Meta)** `[Meta Core]` | `6%`: Gems / Keys | 5 Sub-tabs (`Equipment` / `Packages` / `Resources` / `Cards` / `Funds`): กระเป๋า 3 คลาส (`24/36/48 ช่อง`), `Special Treasure Chest` (3 วัน, 6 S-Epic, Pity `10/40`, สะสม `180`), ตู้มาตรฐาน, `Pet Nest` — **โชว์ `% Drop Rate` ทศนิยมชัดเจนทุกตู้** | Bottom Nav 5 แท็บ |
 | **8. Dungeons, Clan & Arena** `[Post-Launch]` | `6%`: Tickets / Medals / Clan Coins | **Tower of Trials** (วน 12 ชั้น, ห้ามซื้อของ/ห้ามกด Pet Active, Boss x-10 แจก `+10 Tickets` ทะลุเพดาน + `Gold Keys`), **Daily Dungeons**, **Dragon's Blessing** (3 Presets/ฮีโร่), **Clan** (Info / Donate / Clan Shop เท่านั้น), **Async PvP Arena**, **Rankings** (First Clear + ส่องกระเป๋า Top 100) | Bottom Nav 5 แท็บ |
 
 ### โครงสร้าง Overlay Modals ทั้ง 6 หน้าต่าง
@@ -98,16 +98,24 @@ updated: 2026-12-20
 
 ---
 
-## 3. ระบบ Grid, กระเป๋า 4 ขนาด, Socket (`◇`→`◆`), Deferred Merge & Micro-UX `[MVP]`
+## 3. ระบบ Grid, กระเป๋า 3 ขนาด, Socket (`◇`→`◆`), Deferred Merge & Micro-UX `[MVP]`
 
-### 3.1 โครงสร้างกระเป๋า 4 ขนาด (Art แยกแต่ละระดับ)
+### 3.1 โครงสร้างกระเป๋า 3 ขนาด (Art แยกแต่ละระดับ)
 * **ตารางฐาน:** สูงสุด $8 \times 6 = 48$ ช่อง + **Free-Form Side Storage** ด้านขวา (`64×168 px` ลายทแยง ไม่มีเส้นตาราง, ย่อไอเท็มที่ `16×16` scale เพื่อพักของทรงใดก็ได้ เก็บข้ามรอบได้แต่ไม่ทำงานตอนสู้)
-* **สถานะช่องใน `GridMath.luau`:** แยกชัดเจนเป็น `Unlocked` กับ `Locked_BackpackTier` โดยวาด Pixel Art กรอบกระเป๋าแยก 4 ขนาด:
+* **สถานะช่องใน `GridMath.luau`:** แยกชัดเจนเป็น `Unlocked` กับ `Locked_BackpackTier` โดยวาด Pixel Art กรอบกระเป๋าแยก 3 ขนาด:
   * **Base (Starter):** `24 ช่อง` (ฟรี)
-  * **Rare Backpack:** `32 ช่อง` (`3,500 Gems`)
+  * **Rare Backpack:** `36 ช่อง` (`3,500 Gems`)
   * **Epic Backpack:** `38 ช่อง` (`7,000 Gems`)
   * **Legendary Backpack:** `48 ช่อง` เต็ม $8 \times 6$ + ช่องเสริมพลังประจำคลาส (Robux Gamepass)
 * **การแมป Permanent Gear 6 ช่องเข้ากระเป๋า:** เมื่อเริ่มรอบ Gear ทั้ง 6 ช่องถูกแปลงเป็น `InRunItemInstance` ที่มี Flag `IsPermanentGear = true` (ห้ามใช้เป็นวัตถุดิบ Merge ผิดสูตร, ขายออกจากรอบได้ `+1G` โดยไม่หายจากบัญชี) โดยระดับ `Grade` ของ Gear จะกำหนด **`ActiveSkill.Tier`** (`Epic = Tier 1`, `Epic+1/+2 = Tier 2–3`, `Legendary = Tier 4–5`, `Mythic = Tier 6` ปลดล็อกโบนัสเช่น `Skill DMG is doubled`)
+
+### 3.1.1 ข้อกำหนดชุดไอเทมในรัน (Deck 96)
+
+* ใช้ [Full Item Catalog Deck](overgeared_full_item_catalog_deck.html) แทนชุดเดิมทั้งชุด รวมถึง ID ที่ซ้ำกัน `fire_scroll`, `arcane_barrage` และ `venom_quiver` ให้ใช้ค่า Deck ทั้งหมด กระเป๋ายึดเกม 24/36/48 ช่อง วาดกรอบเฉพาะพื้นที่ปลดล็อก
+* 96 ชิ้น แบ่งเป็น Base 36, Tier 1 จำนวน 31 และ Tier 2 จำนวน 29 มี 60 สูตรผสมแบบสองชิ้น ลำดับวัตถุดิบไม่มีผล Tier ของสูตรแยกจาก rarity ของสินค้า
+* ข้อมูลรันจริงอยู่ใน `DeckItems.luau` และ `RecipeCatalog.luau` เวลาใช้หน่วย tick, เปอร์เซ็นต์เก็บเป็นสัดส่วน, Block อิง ATK และ Heal อิง Max HP สถานะหลายตัวทำงานตามลำดับใน Deck เก็บเป้าหมาย Self/Enemy แยกกัน
+* Socket ใช้ตำแหน่งที่หมุนตามไอเทม ช่องว่างใน Hollow-O ใส่ไอเทมได้จริง ListenHit ทำงานเมื่อมีของตรงเงื่อนไขต่ออยู่เท่านั้น แยกผลแต่ละตำแหน่งออกจากผลเปิดไฟต์ ActivateTarget เรียกเฉพาะเวท TriggeredOnly ด้วย ICD 3 ticks กรณีช่อง Trigger ให้ Haste ใช้กับตัวร่ายที่มีคูลดาวน์
+* เซฟเก่าแมป ID ก่อนใช้งาน คง UID และราคาที่จ่ายจริง ของที่ขนาดใหม่วางไม่ได้ย้ายไปที่พักของ ส่วนร้านที่มีของนอกกลุ่มให้สุ่มช่องนั้นใหม่
 
 ### 3.2 ระบบ In-Run Merge (Deferred Orthogonal Hub-and-Spoke Graph)
 1. **Preview Link:** แตะ/ลากไอเท็มที่มีคู่สูตร → ลาก **เส้นประสีฟ้า (Cyan Dashed Line)** เชื่อมคู่ผสมทั้งในกระเป๋าและบนแท่นร้านค้า 4 ช่อง
@@ -141,6 +149,28 @@ updated: 2026-12-20
 * **In-Run Gold ต่อรอบ:** เริ่ม Round 1 ที่ **`8 Gold`**; หลังจบแต่ละรอบรับ $\text{RoundGold}(R) = 6 + \lfloor R / 2 \rfloor$ (`+2 Gold` หากเป็น Mini-Boss/Boss)
 * **ค่ารีโรลร้านค้า (ตาม Patch 1.36.0):** เริ่มต้น **`1 Gold`** และ **เพิ่มขึ้น `+1 Gold` ทุกๆ 10 ครั้งที่รีโรลในรอบเดียวกัน** (รีเซ็ตกลับเป็น `1 Gold` เมื่อขึ้นรอบใหม่; ใน Arena เพิ่มทุก 50 ครั้ง)
 * **ป้ายลดราคา `SALE` & Special Shop:** โอกาสออกป้าย `SALE` (ลด 50%) อยู่ที่ **`12%`/ช่อง**; **Special Shop** (มีโอกาสขายไอเท็มที่ Merge แล้ว) เปิดได้จากสกิล Pet **`Geezer`** หรือสุ่มเกิดในรอบก่อนบอส (Round 5 / 11)
+* **Shop Pool ในรัน** ทุกช่องที่สุ่มใหม่ใช้ Base ของอาชีพที่เล่น 60% และ Universal 40% (ในโค้ดใช้ `Neutral`) ไม่มีของอาชีพอื่น แต่ละกลุ่มมี 9 ชิ้น คงการล็อกสินค้าเดิมและระบบ SALE
+* **น้ำหนักก่อนเลือกสินค้า** สุ่ม rarity แยกจากอาชีพ หากสุ่มได้ Epic ให้หยิบ Common จากกลุ่มเดิมตามกติกาเดิม เพราะไม่มี Base Epic ใน Deck ตารางด้านล่างเป็นน้ำหนักก่อนแปลง หน้าร้านแสดงอัตราจริง C/U/R ในรอบ 5–7, 8–10, 11–12 เป็น 45/35/20, 37/35/28, 35/30/35 ตามลำดับ
+* **เป้าหมายบาลานซ์** คงราคาตาม Deck ให้มีทั้งบิลด์ประหยัดและบิลด์ลงทุนสูง วัดพลังพื้นฐานด้วยฮีโร่ ค่าสเตตัส อัปเกรด และชุดคู่ต่อสู้เดียวกัน บิลด์แพงควรแข็งแกร่งกว่าโดยเฉลี่ย บิลด์ราคาถูกมีโอกาสพลิกด้วยตำแหน่ง Socket การใช้ช่องและการอัปเกรด ห้ามเพิ่มตัวคูณชนะตามเงินที่จ่าย
+* [ ] วัดผลแยก Chapter, Boss, Arena และ Tower ด้วยหลาย seed บันทึกต้นทุน โอกาสประกอบทันรอบ ดาเมจ เวลารอดและอัตราชนะ ตรวจว่าแต่ละบิลด์มีโหมดที่เด่นและไม่มีบิลด์เดียวครองทุกโหมด
+#### ผลทดสอบบิลด์ตั้งต้น
+
+รัน `lune run tools/DeckBalance.luau` เพื่อเปรียบเทียบชุดสำเร็จทั้ง 9 ชุด ใช้ HP 4,500, ATK 225, Block 150, Crit 8% เท่ากัน ไม่ติดฮีโร่ สัตว์เลี้ยงหรืออุปกรณ์ถาวร แต่ละชุดใช้ตำแหน่งเดียวที่วางได้จริง เน้นเปิดเวทและเชื่อม Socket สลับฝั่งครบทุกคู่ ใช้ seed 1–50 ต่อคู่ ผลในตารางนับเฉพาะฝั่งผู้เล่น ชนะเมื่อ KO หรือมีสัดส่วน HP เหลือมากกว่าหรือเท่ากันที่ 30 วินาที บอสใช้กติกา Chapter 1 รอบ 12 ต้นทุนรวมราคาวัตถุดิบ Base ก่อน SALE ไม่รวมรีโรล
+
+| ชุด | Gold | ดวลชนะ / 400 | บอสชนะ / 50 |
+|---|---:|---:|---:|
+| Viper Sanctum Ambush | 39 | 68 | 35 |
+| Gale Starshot Sniper | 41 | 380 | 50 |
+| Pyromancer Meteor Wall | 41 | 244 | 37 |
+| Hollow-O Juggernaut Spike | 42 | 44 | 3 |
+| Crimson Bloodforge Bruiser | 42 | 36 | 16 |
+| Grand Arcane Sanctum | 45 | 327 | 50 |
+| Colossus Titan Wall | 48 | 302 | 50 |
+| Solar Phantom Evasion | 52 | 182 | 42 |
+| Singularity Cataclysm | 60 | 179 | 39 |
+
+**ยังไม่ผ่านเป้าหมายบาลานซ์โดยรวม** Gale Starshot ชนะดวล 95% ขณะที่ Singularity ชนะ 44.75% ภายใต้เงื่อนไขนี้ ทดสอบหลายตำแหน่งและระดับอัปเกรดก่อนตัดสินใจปรับค่า โดยเฉพาะความเร็วโจมตีของธนูและความถี่ที่ไม้เท้าเรียกเวท ผลนี้ยังไม่ครอบคลุมต้นทุนการสุ่มร้านหรืออัตราชนะจริงในแต่ละโหมด
+
 * **ตาราง Shop Rarity Weights ตาม Round (1–12):**
 
 | Round | Common | Uncommon | Rare | Epic |
@@ -263,7 +293,7 @@ $$\text{CP} = \text{round}\left(0.45 \cdot \text{MaxHP} + 2.8 \cdot \text{TotalA
 - [ ] ตั้งค่า `Players.CharacterAutoLoads = false`, ล็อกภาษาอังกฤษ (MVP), ล็อก Platform เฉพาะ Mobile / Tablet / PC
 - [ ] สร้าง `SafeViewport` ($9:16$, Virtual `360×640`) + `UIScale` + `PillarBackdrop` + `ScreenInsets` หลบรอยบาก
 - [ ] สร้างปุ่ม 9-Slice Pixel Art 4 ทรง + Typography 5 ระดับ + `AssetPreloader.luau` + Texture Atlas (**1px Edge Extrude + 2px Padding**)
-- [ ] วาด Pixel Art กระเป๋าแยก 4 ขนาด (`24 / 32 / 38 / 48` ช่อง, native `16×16` cell) + `HeroBagPanel` (ฝา `◆ 5/5`, Pet 3 ช่อง, ตาราง `math.round()` Prep `28×28` / Battle `24×24` ไม่ใช้ `UIGridLayout`/`CanvasGroup`, **Free-Form Side Storage**)
+- [ ] วาด Pixel Art กระเป๋าแยก 3 ขนาด (`24 / 36 / 48` ช่อง, native `16×16` cell) + `HeroBagPanel` (ฝา `◆ 5/5`, Pet 3 ช่อง, ตาราง `math.round()` Prep `28×28` / Battle `24×24` ไม่ใช้ `UIGridLayout`/`CanvasGroup`, **Free-Form Side Storage**)
 - [ ] เขียน `ItemSchema.luau` (รองรับ `IsPermanentGear` & `ActiveSkill.Tier`) และ `GridMath.luau` (`Unlocked`/`Locked_BackpackTier`, หมุน 4 ทิศ)
 - [ ] เขียน `BagDragController.luau` (**Custom Pointer State Machine** + `ScreenToVirtual()` + Touch Lift `+52 Virtual px` + Multi-touch Rotate) + `GhostCellPool (16)` + `SynergySolver.luau` (`◇`→`◆`, Live Green Stats)
 
@@ -280,7 +310,8 @@ $$\text{CP} = \text{round}\left(0.45 \cdot \text{MaxHP} + 2.8 \cdot \text{TotalA
 - [ ] ทำ `Pet Energy (◆ 5/5)` + `Mimic (◆1)` Instant Merge + `Drag-to-Sell`
 - [ ] สร้าง `ItemInspector` + `Codex Modal` (Virtualized) + `Settings Modal` (`Low VFX`, Audio Sliders, `Abandon Run`) + `Admin QA Console`
 - [ ] สร้าง **Interactive FTUE Tutorial** (Ch.1 Round 1–3) + Progressive UI Unlock + `ParallaxController` + `AudioController` (ครบ Audio Cue Table + Polyphony Cap 6)
-- [ ] ใส่ Content MVP (`30 ไอเท็ม`, `12 สูตร`, Chapter 1 + Enemy `6×5` Loadout) + ผูก **`AnalyticsService`** (4 Funnels)
+- [x] เปลี่ยนชุดไอเทมในรันเป็น Deck 96 ชิ้น 60 สูตร ปรับ Chapter 1 และตรวจตำแหน่งศัตรูทั้ง 12 รอบในกรอบ 6×5
+- [ ] ตรวจการผูก **`AnalyticsService`** (4 Funnels)
 
 ### 🟡 Phase 4: Multi-Place Type B (Pooled), Meta RPG, Stamina & Robux Shop `#meta-core`
 - [ ] แยก Rojo `lobby.project.json` & `subplace.project.json` + **`StudioMockBridge.luau`**
@@ -299,3 +330,8 @@ $$\text{CP} = \text{round}\left(0.45 \cdot \text{MaxHP} + 2.8 \cdot \text{TotalA
 ### 🟣 Phase 6: Endgame & LiveOps Expansion `#post-launch`
 - [ ] **Artifact & Pray** (ไม่มี Showcase, `★1–10` ด้วย Shards, S-Weapon Synergy, แหล่งหา `Holy Fire` ทดแทน)
 - [ ] **Gear Disassembly & Crafting** (Ch.50+, `12 Epic → 1 Legendary Prototype`), **Auras (`LV.80`)**, **Skins (`0★–5★`) + Skin Skills (`Quest→Reward`)**, **`[Bleed]` & HP Cap UI**, Endless Tower, ขยายครบ 26 ฮีโร่และ 5 Biomes
+## 9. งานหลังเกมเสร็จ
+
+- [ ] QoL หลังเปิดเกม แสดงตำแหน่งและเงารูปทรงผลลัพธ์ Merge ก่อนผสม พร้อมเตือนเมื่อพื้นที่ไม่พอ
+- [ ] QoL หลังเปิดเกม เพิ่ม Recipe Tree ใน Codex แสดงต้นทาง ปลายทาง และวัตถุดิบที่มี
+- [ ] งานลำดับสุดท้าย เมื่อระบบเกมพร้อมแล้ว เพิ่มตัวอย่างการจัดวางจริงใน Deck พร้อมการหมุนและการตรวจ Synergy บนกระเป๋าเกม

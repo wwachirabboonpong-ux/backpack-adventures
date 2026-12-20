@@ -10,6 +10,13 @@
 - **Use Roblox Studio MCP strictly for verification:** `start_stop_play`, `get_console_output`, and `screen_capture`.
 - Keep changes minimal and scoped to the assigned module folder; run `stylua --check src/` and `selene src/` once Rokit is installed.
 
+## Roblox Studio Windows and Build Cleanup
+
+- Use **one Studio window** by default. Reuse the same QA window when switching builds with **Stop Play → Close Place → Open Place**. Open a second window only when Lobby and Battle need simultaneous verification.
+- Stop only playtests you started. Close your QA places and extra QA windows after testing. Never interrupt the user's playtest, close a place the user is working on, or discard unsaved changes.
+- Keep only the **latest verified Lobby and Battle place files** in `build/`. Reuse stable filenames for future builds. When rebuilding one place, preserve the other place's latest verified build.
+- Verify the replacement before retiring a previous build. After testing, move obsolete generated place files and temporary QA copies in `build/` to the Recycle Bin. Skip open files, user-created backups, and files of uncertain origin. Never delete source code, test scripts, project files, plans, or reference assets during build cleanup.
+
 ## Non-Negotiable Golden Rules (v3.5)
 
 1. **Strict Luau & Language:** Every `.luau` file begins with `--!strict`. MVP UI text is **English-Only**.

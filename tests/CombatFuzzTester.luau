@@ -5,7 +5,7 @@
 -- Run via: lune run tests/CombatFuzzTester.luau
 
 local Constants = require("../src/Shared/Constants")
-local StarterItems = require("../src/Shared/Configs/StarterItems")
+local ItemCatalog = require("../src/Shared/Configs/ItemCatalog")
 local DeterministicRng = require("../src/Shared/Engine/DeterministicRng")
 local BoardCompiler = require("../src/Shared/Engine/BoardCompiler")
 local CombatSimulator = require("../src/Shared/Engine/CombatSimulator")
@@ -32,8 +32,8 @@ local function buildRandomItems(prefix: string, maxItems: number)
 	local row = 1
 	local count = (rng:nextInt() % maxItems) + 1
 	for i = 1, count do
-		local idIdx = (rng:nextInt() % #StarterItems.Order) + 1
-		local configId = StarterItems.Order[idIdx]
+		local idIdx = (rng:nextInt() % #ItemCatalog.Order) + 1
+		local configId = ItemCatalog.Order[idIdx]
 		table.insert(items, {
 			uid = prefix .. "_" .. tostring(i),
 			configId = configId,
@@ -83,7 +83,7 @@ for r = 1, ROUNDS do
 		isPlayer = true,
 		stats = pStats,
 		items = buildRandomItems("p", 6),
-		configs = StarterItems.ById,
+		configs = ItemCatalog.ById,
 		tierId = "Legendary",
 	})
 	local eState = BoardCompiler.compile({
@@ -91,7 +91,7 @@ for r = 1, ROUNDS do
 		isPlayer = false,
 		stats = eStats,
 		items = buildRandomItems("e", 5),
-		configs = StarterItems.ById,
+		configs = ItemCatalog.ById,
 		tierId = "Legendary",
 		isEnemyGrid = true,
 	})

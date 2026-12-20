@@ -48,7 +48,13 @@ function MergeEngine.areOrthogonallyAdjacent(
 	itemB: ItemInstance,
 	cfgB: ItemConfig
 ): boolean
-	if itemA.inHoldingTray or itemB.inHoldingTray or itemA.uid == itemB.uid then
+	if
+		itemA.isPermanentGear
+		or itemB.isPermanentGear
+		or itemA.inHoldingTray
+		or itemB.inHoldingTray
+		or itemA.uid == itemB.uid
+	then
 		return false
 	end
 	local cellsA = GridMath.getOccupiedCells(cfgA.footprint, itemA.rotation, itemA.gridCol, itemA.gridRow)
@@ -79,7 +85,7 @@ function MergeEngine.findLockedPairs(
 	for i = 1, #items do
 		local item = items[i]
 		local cfg = configs[item.configId]
-		if not item.inHoldingTray and cfg ~= nil then
+		if not item.isPermanentGear and not item.inHoldingTray and cfg ~= nil then
 			table.insert(placed, item)
 			itemByUid[item.uid] = item
 			local cells = GridMath.getOccupiedCells(cfg.footprint, item.rotation, item.gridCol, item.gridRow)

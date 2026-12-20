@@ -198,7 +198,7 @@ local CODEX_SETS: { CodexSetDef } = table.freeze({
 	{
 		id = "set_starter_blade",
 		name = "Warrior Basics",
-		itemIds = table.freeze({ "wooden_sword", "buckler", "whetstone" }) :: any,
+		itemIds = table.freeze({ "training_blade", "oak_buckler", "iron_whetstone" }) :: any,
 		rewardGems = 80,
 		bonusPctAtk = 2,
 		bonusPctHp = 2,
@@ -206,7 +206,7 @@ local CODEX_SETS: { CodexSetDef } = table.freeze({
 	{
 		id = "set_forge_basics",
 		name = "Frontline Trio",
-		itemIds = table.freeze({ "club", "iron_fang", "hunter_bow" }) :: any,
+		itemIds = table.freeze({ "heavy_club", "thorn_fang", "short_bow" }) :: any,
 		rewardGems = 80,
 		bonusPctAtk = 2,
 		bonusPctHp = 1,
@@ -214,7 +214,7 @@ local CODEX_SETS: { CodexSetDef } = table.freeze({
 	{
 		id = "set_arcane_core",
 		name = "Arcane Core",
-		itemIds = table.freeze({ "apprentice_staff", "energy_bolt", "fire_scroll" }) :: any,
+		itemIds = table.freeze({ "training_staff", "arcane_bolt", "fire_scroll" }) :: any,
 		rewardGems = 120,
 		bonusPctAtk = 3,
 		bonusPctHp = 2,
@@ -222,7 +222,7 @@ local CODEX_SETS: { CodexSetDef } = table.freeze({
 	{
 		id = "set_venom_hunt",
 		name = "Venom Hunt",
-		itemIds = table.freeze({ "venom_vial", "venom_quiver", "venom_dagger" }) :: any,
+		itemIds = table.freeze({ "venom_phial", "venom_quiver", "viper_stiletto" }) :: any,
 		rewardGems = 160,
 		bonusPctAtk = 4,
 		bonusPctHp = 3,
@@ -230,7 +230,7 @@ local CODEX_SETS: { CodexSetDef } = table.freeze({
 	{
 		id = "set_merged_legends",
 		name = "Masterwork Arsenal",
-		itemIds = table.freeze({ "tempered_blade", "flame_staff", "runed_thorns" }) :: any,
+		itemIds = table.freeze({ "tempered_longsword", "flame_scepter", "juggernaut_plate" }) :: any,
 		rewardGems = 240,
 		bonusPctAtk = 5,
 		bonusPctHp = 5,

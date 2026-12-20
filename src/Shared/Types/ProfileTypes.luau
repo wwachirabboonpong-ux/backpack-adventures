@@ -8,8 +8,29 @@ export type PendingMatch = {
 	time: number,
 }
 
+export type RunGear = { slot: string, configId: string, tier: number? }
+export type RunLoadout = {
+	supplies: { string }?,
+	unlockedTier: string?,
+	heroId: string,
+	powers: { [string]: boolean },
+	pets: { string },
+	gear: { RunGear },
+	skillTierBonus: number,
+	maxHp: number,
+	totalAtk: number,
+	initialBlock: number,
+	crit: number,
+	tier: string,
+	presetIndex: number,
+}
 export type ActiveRunState = {
+	loadout: RunLoadout?,
+	phoenixArmed: boolean?,
 	matchId: string,
+	isPractice: boolean?,
+	nextUidCounter: number?,
+	pendingOutcome: ("Victory" | "Defeat" | "Abandon")?,
 	userId: number,
 	chapterId: number,
 	round: number,
@@ -28,6 +49,7 @@ export type ActiveRunState = {
 }
 
 export type MatchSnapshot = {
+	loadout: RunLoadout?,
 	token: string,
 	userId: number, -- Must be verified against player.UserId in SubPlace
 	chapterId: number,
@@ -49,6 +71,8 @@ export type MatchSnapshot = {
 }
 
 export type LoadoutPreset = {
+	supplies: { string }?,
+	tier: string?,
 	heroId: string,
 	gearUids: { [string]: string }, -- GearSlotName -> gear uid
 	petUids: { string },
@@ -199,7 +223,7 @@ export type PlayerProfile = {
 	blueprints: number,
 	petTreats: number,
 	keys: { [string]: number }, -- silver | gold | legendary | special | pet_egg
-	ownedPets: { [string]: OwnedPet },
+	ownedPets: { OwnedPet },
 	trainingLevels: TrainingLevels,
 	gachaPity: { [string]: GachaPityState },
 	dailyPoints: number,

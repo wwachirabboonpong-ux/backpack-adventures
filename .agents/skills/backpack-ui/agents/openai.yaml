@@ -1,0 +1,4 @@
+interface:
+  display_name: "Backpack UI"
+  short_description: "Build and check pixel UI against Master Plan v3.5"
+  default_prompt: "Use $backpack-ui to review Stage Prep and correct layout issues against Master Plan v3.5."

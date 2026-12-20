@@ -51,6 +51,8 @@ end
 local lobbyActionEvent = ensureRemoteEvent("LobbyAction")
 local lobbyStateSyncEvent = ensureRemoteEvent("LobbyStateSync")
 
+local PlayerMutex = require(ReplicatedStorage.Shared.Engine.PlayerMutex)
+local RemoteGuard = require(ReplicatedStorage.Shared.Engine.RemoteGuard)
 local lastActionTime: { [number]: number } = {}
 local MIN_ACTION_INTERVAL = 0.08
 
@@ -75,8 +77,16 @@ local function buildClientState(player: Player, notice: string?): { [string]: an
 		monthlyActive = StaminaMath.isMonthlyCardActive(profile, nowSec),
 		expeditionPreview = expPreview,
 		readOnly = ProfileManager.IsReadOnly(player),
+		departing = MatchHandoffService.IsDeparting(player),
 		killSwitch = KillSwitchService.GetFlags(),
-		activeRunRecovery = recovery,
+		activeRunRecovery = if recovery
+			then {
+				round = recovery.round,
+				chapterId = recovery.chapterId,
+				hearts = recovery.hearts,
+				gold = recovery.gold,
+			}
+			else nil,
 		phase5 = {
 			arenaOpponents = ArenaService.GetOpponents(player),
 			arenaLastResult = ArenaService.GetLastResult(player),
@@ -98,8 +108,12 @@ local function sendState(player: Player, notice: string?)
 	end
 end
 
-local function onPlayerAdded(player: Player)
+local function initialize(player: Player)
 	ProfileManager.LoadProfile(player)
+	if ProfileManager.IsReadOnly(player) then
+		sendState(player, "Read-only mode. Rejoin to retry.")
+		return
+	end
 	EconomyService.SyncGamepasses(player)
 	local recovery = MatchHandoffService.CheckRecoveryOnJoin(player)
 	ArenaService.MintSnapshot(player)
@@ -108,9 +122,18 @@ local function onPlayerAdded(player: Player)
 	sendState(player, notice)
 end
 
+local function onPlayerAdded(player: Player)
+	PlayerMutex.run(player, function()
+		if not ProfileManager.GetProfile(player) then
+			initialize(player)
+		end
+		return true
+	end)
+end
 Players.PlayerAdded:Connect(onPlayerAdded)
 
 Players.PlayerRemoving:Connect(function(player: Player)
+	MatchHandoffService.Forget(player)
 	ArenaService.ClearPlayer(player)
 	SocialService.ClearPlayer(player)
 	ProfileManager.ReleaseProfile(player)
@@ -128,10 +151,27 @@ game:BindToClose(function()
 	ProfileManager.SaveAllOnShutdown()
 end)
 
-lobbyActionEvent.OnServerEvent:Connect(function(player: Player, action: any, arg: any)
-	if typeof(action) ~= "string" then
+game:GetService("TeleportService").TeleportInitFailed:Connect(function(player, _, _, _, options)
+	local data = options and options:GetTeleportData()
+	if typeof(data) ~= "table" or typeof(data.MatchToken) ~= "string" then
 		return
 	end
+	while player.Parent and MatchHandoffService.IsDeparting(player) do
+		if
+			PlayerMutex.run(player, function()
+				if MatchHandoffService.CancelDeparture(player, data.MatchToken) then
+					sendState(player, "Teleport failed. Please retry.")
+				end
+				return true
+			end)
+		then
+			break
+		end
+		task.wait(0.2)
+	end
+end)
+
+local function dispatch(player: Player, action: string, arg: any)
 	local now = os.clock()
 	local prev = lastActionTime[player.UserId]
 	if prev ~= nil and (now - prev) < MIN_ACTION_INTERVAL then
@@ -141,12 +181,20 @@ lobbyActionEvent.OnServerEvent:Connect(function(player: Player, action: any, arg
 
 	if action == "RequestState" then
 		if ProfileManager.GetProfile(player) == nil then
-			onPlayerAdded(player)
+			initialize(player)
 			return
 		end
 		sendState(player, nil)
-	elseif action == "StartRun" then
-		local ok, msg = MatchHandoffService.StartRun(player, arg)
+	elseif MatchHandoffService.IsDeparting(player) then
+		return
+	elseif ProfileManager.IsReadOnly(player) then
+		sendState(player, "Read-only mode")
+	elseif action == "EquipGear" then
+		sendState(player, EconomyService.EquipGear(player, arg).message)
+	elseif action == "TogglePet" then
+		sendState(player, EconomyService.TogglePet(player, arg).message)
+	elseif action == "ConfirmStage" then
+		local ok, msg = MatchHandoffService.ConfirmStage(player, arg)
 		if ok then
 			ModesService.AddRushPoints(player, "chapter_rush", 1)
 		end
@@ -155,7 +203,7 @@ lobbyActionEvent.OnServerEvent:Connect(function(player: Player, action: any, arg
 		local _ok, msg = MatchHandoffService.ResumeActiveRun(player)
 		sendState(player, msg)
 	elseif action == "AbandonRecoveryRun" then
-		local _ok, msg = MatchHandoffService.AbandonActiveRun(player)
+		local _ok, msg = MatchHandoffService.SettleRecovery(player)
 		sendState(player, msg)
 	elseif action == "ClaimExpedition" then
 		local res = EconomyService.ClaimExpedition(player)
@@ -297,6 +345,16 @@ lobbyActionEvent.OnServerEvent:Connect(function(player: Player, action: any, arg
 		local res = EndgameService.ClaimArtifactRush(player)
 		sendState(player, res.message)
 	end
+end
+
+lobbyActionEvent.OnServerEvent:Connect(function(player: Player, action: any, arg: any)
+	if not RemoteGuard.valid(true, action, arg) then
+		return
+	end
+	PlayerMutex.run(player, function()
+		dispatch(player, action, arg)
+		return true
+	end)
 end)
 
 print("[LobbyServer] Initialized Phase 6 (Full Type B + Meta + Competitive + Endgame)")

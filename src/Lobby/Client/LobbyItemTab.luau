@@ -341,17 +341,25 @@ function LobbyItemTab.Render(container: Frame, state: { [string]: any }, cb: Ite
 				if unlockedLinks > 0 then "AccentPurple" else "SecondaryStone",
 				8,
 				function()
+					if not selOwned or unlockedLinks == 0 then
+						return
+					end
+					local slot = if unlockedLinks == 2
+							and selOwned.skillLinks[1]
+							and not selOwned.skillLinks[2]
+						then 2
+						else 1
 					local partnerId = selDef.id
 					for i = 1, #MetaCatalog.Heroes do
 						local cand = MetaCatalog.Heroes[i]
 						if cand.heroClass == selDef.heroClass and cand.id ~= selDef.id then
-							if profile.ownedHeroes[cand.id] ~= nil then
+							if profile.ownedHeroes[cand.id] ~= nil and not table.find(selOwned.skillLinks, cand.id) then
 								partnerId = cand.id
 								break
 							end
 						end
 					end
-					cb.emit("SetHeroSkillLink", { heroId = selDef.id, partnerId = partnerId })
+					cb.emit("SetHeroSkillLink", { heroId = selDef.id, donorHeroId = partnerId, slotIndex = slot })
 				end,
 				6
 			)
@@ -511,7 +519,7 @@ function LobbyItemTab.Render(container: Frame, state: { [string]: any }, cb: Ite
 		UITheme.makeLabel(
 			invFrame,
 			"Hint",
-			"Tap any gear tile to Scroll-Reset (+ levels)",
+			"Tap gear to equip or remove  |  RESET returns upgrades",
 			8,
 			4,
 			324,
@@ -560,15 +568,36 @@ function LobbyItemTab.Render(container: Frame, state: { [string]: any }, cb: Ite
 				5
 			)
 			local hit = Instance.new("TextButton")
-			hit.Name = "RST_" .. g.uid
-			hit.Size = UDim2.fromScale(1, 1)
+			hit.Name = "Equip_" .. g.uid
+			hit.Size = UDim2.fromScale(1, if g.enhance > 0 then 0.6 else 1)
 			hit.BackgroundTransparency = 1
 			hit.Text = ""
 			hit.ZIndex = 7
 			hit.Parent = tile
+			if preset.gearUids[g.slot] == g.uid then
+				UITheme.makeLabel(
+					tile,
+					"Active",
+					"ON",
+					34,
+					1,
+					24,
+					12,
+					8,
+					Colors.Green,
+					Enum.TextXAlignment.Right,
+					6,
+					true
+				)
+			end
 			hit.Activated:Connect(function()
-				cb.emit("GearReset", g.uid)
+				cb.emit("EquipGear", g.uid)
 			end)
+			if g.enhance > 0 then
+				UITheme.makeButton(tile, "Reset", "RST +" .. g.enhance, 2, 34, 56, 20, "SecondaryStone", 8, function()
+					cb.emit("GearReset", g.uid)
+				end, 8)
+			end
 		end
 	elseif activeItemSub == "PET" then
 		UITheme.makeLabel(
@@ -607,7 +636,22 @@ function LobbyItemTab.Render(container: Frame, state: { [string]: any }, cb: Ite
 				3,
 				true
 			)
-			UITheme.makeLabel(card, "D", desc, 8, 28, 210, 20, 8, Colors.Muted, Enum.TextXAlignment.Left, 3)
+			UITheme.makeButton(
+				card,
+				"Equip",
+				if table.find(preset.petUids, p.uid) then "REMOVE" else "EQUIP",
+				148,
+				14,
+				68,
+				28,
+				"SecondaryStone",
+				8,
+				function()
+					cb.emit("TogglePet", p.uid)
+				end,
+				5
+			)
+			UITheme.makeLabel(card, "D", desc, 8, 28, 138, 20, 8, Colors.Muted, Enum.TextXAlignment.Left, 3)
 			UITheme.makeButton(
 				card,
 				"Up",

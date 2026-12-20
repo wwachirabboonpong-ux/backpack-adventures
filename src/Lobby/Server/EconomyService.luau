@@ -23,6 +23,7 @@ export type ActionResult = {
 	message: string,
 }
 
+local PlayerMutex = require(Shared.Engine.PlayerMutex)
 local EconomyService = {}
 
 local function allocUid(profile: PlayerProfile, prefix: string): string
@@ -162,6 +163,51 @@ function EconomyService.SelectPreset(player: Player, presetIdx: any): ActionResu
 	return { ok = true, message = string.format("Switched to Preset %d", presetIdx) }
 end
 
+function EconomyService.EquipGear(player: Player, uid: string): ActionResult
+	local profile, err = ensureReadWrite(player)
+	if not profile then
+		return { ok = false, message = err or "Unavailable" }
+	end
+	local index = findGearIndex(profile, uid)
+	if not index then
+		return { ok = false, message = "Gear not owned" }
+	end
+	local gear = profile.gearInventory[index]
+	local slots = getActivePreset(profile).gearUids
+	slots[gear.slot] = if slots[gear.slot] == uid then nil else uid
+	ProfileManager.MarkDirty(player)
+	return { ok = true, message = if slots[gear.slot] then "Gear equipped" else "Gear removed" }
+end
+
+function EconomyService.TogglePet(player: Player, uid: string): ActionResult
+	local profile, err = ensureReadWrite(player)
+	if not profile then
+		return { ok = false, message = err or "Unavailable" }
+	end
+	local slots = getActivePreset(profile).petUids
+	local current = table.find(slots, uid)
+	if current then
+		table.remove(slots, current)
+	else
+		if #slots >= 3 then
+			return { ok = false, message = "Remove a pet first" }
+		end
+		local owned = false
+		for _, pet in profile.ownedPets do
+			if pet.uid == uid then
+				owned = true
+				break
+			end
+		end
+		if not owned then
+			return { ok = false, message = "Pet not owned" }
+		end
+		table.insert(slots, uid)
+	end
+	ProfileManager.MarkDirty(player)
+	return { ok = true, message = if current then "Pet removed" else "Pet equipped" }
+end
+
 function EconomyService.EquipHero(player: Player, heroId: any): ActionResult
 	local profile, err = ensureReadWrite(player)
 	if profile == nil then
@@ -226,6 +272,9 @@ function EconomyService.SetHeroSkillLink(player: Player, payload: any): ActionRe
 		return { ok = false, message = "Hero not owned" }
 	end
 	local requiredStars = if slotIndex == 1 then 4 else 8
+	if slotIndex == 2 and not targetOwned.skillLinks[1] then
+		return { ok = false, message = "Fill the first skill link first" }
+	end
 	if targetOwned.stars < requiredStars then
 		return { ok = false, message = string.format("Requires %d★ to unlock link %d", requiredStars, slotIndex) }
 	end
@@ -530,13 +579,20 @@ function EconomyService.BuyBackpackTier(player: Player, tierId: any): ActionResu
 	if profile == nil then
 		return { ok = false, message = err or "Error" }
 	end
-	if tierId ~= "Rare" and tierId ~= "Epic" and tierId ~= "Legendary" then
+	if tierId ~= "Rare" and tierId ~= "Legendary" then
 		return { ok = false, message = "Invalid tier" }
 	end
 	local preset = getActivePreset(profile)
 	local heroDef = if preset ~= nil then MetaCatalog.HeroById[preset.heroId] else nil
 	local heroClass = if heroDef ~= nil then heroDef.heroClass else "Warrior"
-	local cost = MetaCatalog.BackpackTierCosts[tierId] or 0
+	local owned = profile.unlockedBackpackTiers[heroClass] or "Base"
+	if owned == "Legendary" or owned == tierId then
+		return { ok = false, message = "Already unlocked" }
+	end
+	local cost = MetaCatalog.BackpackTierCosts[tierId]
+	if not cost then
+		return { ok = false, message = "Invalid tier" }
+	end
 
 	if tierId == "Legendary" then
 		if profile.gems < cost then
@@ -688,15 +744,17 @@ function EconomyService.RegisterProcessReceipt()
 		end
 
 		local purchaseId = tostring(receiptInfo.PurchaseId)
-		local decision = HandoffSecurity.applyReceiptTransactional(
-			profile,
-			purchaseId,
-			receiptInfo.ProductId,
-			os.time(),
-			function()
-				return ProfileManager.SaveImmediate(player, true)
-			end
-		)
+		local decision = PlayerMutex.run(player, function()
+			return HandoffSecurity.applyReceiptTransactional(
+				profile,
+				purchaseId,
+				receiptInfo.ProductId,
+				os.time(),
+				function()
+					return ProfileManager.SaveImmediate(player, true)
+				end
+			)
+		end)
 		if decision == "PurchaseGranted" then
 			return Enum.ProductPurchaseDecision.PurchaseGranted
 		end

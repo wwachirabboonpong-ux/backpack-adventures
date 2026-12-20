@@ -5,7 +5,6 @@
 -- NO UIGridLayout, NO CanvasGroup, Zero Instance Churn during battle playback.
 
 local RunService = game:GetService("RunService")
-local TweenService = game:GetService("TweenService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -161,7 +160,7 @@ local function makeLabel(
 	lbl.BackgroundTransparency = 1
 	lbl.Position = pos
 	lbl.Size = size
-	lbl.Font = if bold then Enum.Font.Code else Enum.Font.Gotham
+	lbl.Font = if bold then Enum.Font.GothamBold else Enum.Font.Gotham
 	lbl.TextSize = textSize
 	lbl.TextColor3 = color
 	lbl.TextXAlignment = alignX or Enum.TextXAlignment.Left
@@ -205,7 +204,6 @@ local rootFrame: Frame? = nil
 local enemyPanelRef: Frame? = nil
 local arenaRef: Frame? = nil
 local ctrlStripRef: Frame? = nil
-local heroPanelRef: Frame? = nil
 local enemyItemsLayer: Frame? = nil
 local heroItemsLayer: Frame? = nil
 local topRoundLbl: TextLabel? = nil
@@ -254,8 +252,6 @@ local projectiles: { ProjectileEntry } = {}
 local playerItemVisuals: { [number]: ItemReplayVisual } = {}
 local enemyItemVisuals: { [number]: ItemReplayVisual } = {}
 
-local activeTweens: { Tween } = {}
-local transitionToken = 0
 local renderConn: RBXScriptConnection? = nil
 local connections: { RBXScriptConnection } = {}
 
@@ -299,57 +295,102 @@ local playerActBySlot: { [number]: number } = {}
 local enemyDamageBySlot: { [number]: number } = {}
 local enemyActBySlot: { [number]: number } = {}
 
-local function cancelTweens()
-	transitionToken += 1
-	for i = 1, #activeTweens do
-		activeTweens[i]:Cancel()
+-- The arena, bag and shop share edges. Keep the layers at full resolution.
+local arenaWindow: Frame? = nil
+local bagHost: Frame? = nil
+local bagScale: UIScale? = nil
+local playerScale: UIScale? = nil
+local enemyScale: UIScale? = nil
+local moving = false
+local heroBagTitle: TextLabel? = nil
+local bagPanel: Frame? = nil
+local companions: { TextLabel } = {}
+function BattleReplayer.SetCompanions(pets: { string }, energy: number)
+	for i, slot in companions do
+		slot.Text = if i == 1 then "◆ " .. energy .. "/5" elseif pets[i - 1] then string.upper(pets[i - 1]) else "–"
 	end
-	table.clear(activeTweens)
 end
 
-local function tweenPos(
-	frame: Frame?,
-	target: UDim2,
-	duration: number,
-	style: Enum.EasingStyle,
-	dir: Enum.EasingDirection
-)
-	if frame == nil then
-		return
+function BattleReplayer.SetTravel(p: number): number
+	local window, arena, bag, scale = arenaWindow, arenaRef, bagHost, bagScale
+	if not window or not arena or not bag or not scale then
+		return 412
 	end
-	local tw = TweenService:Create(frame, TweenInfo.new(duration, style, dir), { Position = target })
-	table.insert(activeTweens, tw)
-	tw:Play()
+	moving = p < 1
+	local enemyBottom = TOP_H + math.round(ENEMY_H * p * (0.80 + 0.20 * p))
+	local bagY = 188 + math.round((HERO_Y - 188) * p)
+	local strip = math.round(CTRL_H * math.clamp((p - 0.42) / 0.58, 0, 1))
+	if heroBagTitle then
+		heroBagTitle.TextTransparency = 1 - p
+	end
+	local zoom = 1 + (Constants.PREP_CELL_SIZE / Constants.BATTLE_CELL_SIZE - 1) * (1 - p)
+	scale.Scale = zoom
+	local bagX = math.round(28 + (HERO_GRID_X - 28) * p - HERO_GRID_X * zoom)
+	-- Align the first cell (46px below the prep lid, 44px in battle).
+	local gridTop = 234 + math.round((HERO_GRID_Y - 234) * p)
+	local top = gridTop - math.round((HERO_GRID_Y - HERO_Y) * zoom)
+	local bottom = 412 + math.round((640 - 412) * p)
+	bag.Position = UDim2.fromOffset(bagX, top)
+	bag.Size = UDim2.fromOffset(360, (bottom - top) / zoom)
+	window.Position = UDim2.fromOffset(0, enemyBottom)
+	window.Size = UDim2.fromOffset(360, bagY - strip - enemyBottom)
+	arena.Position = UDim2.fromOffset(0, math.round(-34 * (1 - p)))
+	if enemyPanelRef then
+		enemyPanelRef.Position = UDim2.fromOffset(0, enemyBottom - ENEMY_H)
+	end
+	if enemyItemsLayer then
+		enemyItemsLayer.Position = UDim2.fromOffset(0, enemyBottom - ARENA_Y)
+	end
+	if ctrlStripRef then
+		ctrlStripRef.Visible = strip > 0
+		ctrlStripRef.Position = UDim2.fromOffset(0, bagY - strip)
+	end
+	if playerScale and enemyScale and playerCard and enemyCard then
+		playerScale.Scale = 0.9 + 0.1 * p
+		enemyScale.Scale = playerScale.Scale
+		local y = math.round(49 - 7 * p)
+		playerCard.Position = UDim2.fromOffset(math.round(54 - 16 * p), y)
+		enemyCard.Position = UDim2.fromOffset(math.round(216 + 6 * p), y)
+	end
+	if calloutBanner then
+		calloutBanner.Visible = not moving and not exitingToPrep and introTimer > 0
+	end
+	return bottom
 end
 
 local function resetPanelPositions()
-	if enemyPanelRef ~= nil then
-		enemyPanelRef.Position = UDim2.fromOffset(0, ENEMY_Y)
-	end
-	if enemyItemsLayer ~= nil then
-		enemyItemsLayer.Position = UDim2.fromOffset(0, 0)
-	end
-	if arenaRef ~= nil then
-		arenaRef.Position = UDim2.fromOffset(0, ARENA_Y)
-	end
-	if ctrlStripRef ~= nil then
-		ctrlStripRef.Position = UDim2.fromOffset(0, CTRL_Y)
-	end
-	if heroPanelRef ~= nil then
-		heroPanelRef.Position = UDim2.fromOffset(0, HERO_Y)
-	end
-	if heroItemsLayer ~= nil then
-		heroItemsLayer.Position = UDim2.fromOffset(0, 0)
-	end
+	BattleReplayer.SetTravel(1)
 end
 
-local function clearLayer(layer: Frame?)
-	if layer == nil then
-		return
-	end
-	local children = layer:GetChildren()
-	for i = 1, #children do
-		children[i]:Destroy()
+local Skin = require(script.Parent.BagSkin)
+local Figures = require(script.Parent.StageFigures)
+type Tile = { block: Frame, stroke: UIStroke, overlay: Frame, icon: Frame }
+local pools: { [Frame]: { Tile } } = {}
+local function initTiles(layer: Frame, count: number)
+	local pool: { Tile } = {}
+	pools[layer] = pool
+	for i = 1, count do
+		local block, stroke =
+			makeBox(layer, "Tile" .. i, UDim2.new(), UDim2.fromOffset(CELL, CELL), COLOR_LOCKED, COLOR_OUTLINE, 1, 10)
+		block.Visible = false
+		block.BackgroundTransparency = 0.72
+		Skin.item(block)
+		stroke.Transparency = 1
+		local icon = Instance.new("Frame")
+		icon.BackgroundTransparency = 1
+		icon.Size = UDim2.fromScale(1, 1)
+		icon.ZIndex = 11
+		icon.Parent = block
+		Figures.icon(icon, "short_bow")
+		local cd = Instance.new("Frame")
+		cd.AnchorPoint = Vector2.new(0, 1)
+		cd.Position = UDim2.fromScale(0, 1)
+		cd.BackgroundColor3 = Color3.fromRGB(10, 8, 22)
+		cd.BackgroundTransparency = 0.48
+		cd.BorderSizePixel = 0
+		cd.ZIndex = 12
+		cd.Parent = block
+		pool[i] = { block = block, stroke = stroke, overlay = cd, icon = icon }
 	end
 end
 
@@ -403,13 +444,17 @@ local function populateStaticBagItems(
 	slotLookup: { [number]: Vector2 },
 	visualLookup: { [number]: ItemReplayVisual }
 )
-	clearLayer(layer)
 	table.clear(slotLookup)
 	table.clear(visualLookup)
 	if layer == nil then
 		return
 	end
 
+	local pool = pools[layer]
+	for _, tile in pool do
+		tile.block.Visible = false
+	end
+	local cursor = 0
 	for i = 1, #items do
 		local item = items[i]
 		if not item.inHoldingTray then
@@ -427,45 +472,27 @@ local function populateStaticBagItems(
 			local primaryStroke: UIStroke? = nil
 
 			for b = 1, #rot do
-				local bx = math.round(ox + rot[b].col * CELL + 1)
-				local by = math.round(oy + rot[b].row * CELL + 1)
-				local block, bStroke = makeBox(
-					layer,
-					item.uid .. "_" .. tostring(b),
-					UDim2.fromOffset(bx, by),
-					UDim2.fromOffset(CELL - 2, CELL - 2),
-					rarityColor,
-					COLOR_OUTLINE,
-					1,
-					10
-				)
-				block.BackgroundTransparency = 0.2
+				local bx = math.round(ox + rot[b].col * CELL)
+				local by = math.round(oy + rot[b].row * CELL)
+				cursor += 1
+				local tile = pool[cursor]
+				if not tile then
+					break
+				end
+				tile.block.Position = UDim2.fromOffset(bx, by)
+				Skin.outline(tile.block, rot, b, rarityColor, false)
+				tile.block.ZIndex = if b == 1 then 11 else 10
+				tile.stroke.Transparency = 1
+				tile.block.Visible = true
+				tile.stroke.Color = COLOR_OUTLINE
+				tile.stroke.Thickness = 1
+				tile.overlay.Size = UDim2.fromScale(1, 0)
+				tile.icon.Visible = b == 1
 				if b == 1 then
-					primaryStroke = bStroke
-					local cdOv = Instance.new("Frame")
-					cdOv.Name = "CdSweep"
-					cdOv.AnchorPoint = Vector2.new(0, 1)
-					cdOv.Position = UDim2.fromScale(0, 1)
-					cdOv.Size = UDim2.fromScale(1, 0)
-					cdOv.BackgroundColor3 = Color3.fromRGB(10, 8, 22)
-					cdOv.BackgroundTransparency = 0.48
-					cdOv.BorderSizePixel = 0
-					cdOv.ZIndex = 12
-					cdOv.Parent = block
-					primaryCdOverlay = cdOv
-
-					local lbl = makeLabel(
-						block,
-						"Tag",
-						tag,
-						UDim2.fromOffset(0, 0),
-						UDim2.fromOffset(CELL - 2, CELL - 2),
-						8,
-						COLOR_TEXT,
-						true,
-						Enum.TextXAlignment.Center
-					)
-					lbl.ZIndex = 13
+					Figures.icon(tile.icon, cfg.id)
+					Skin.art(tile.icon, rot, CELL, item.rotation, true)
+					primaryStroke = tile.stroke
+					primaryCdOverlay = tile.overlay
 				end
 			end
 
@@ -499,6 +526,7 @@ local function stepItemVisuals(visuals: { [number]: ItemReplayVisual }, tickNow:
 		if vis.pulseTimer > 0 then
 			vis.pulseTimer = math.max(0, vis.pulseTimer - dt)
 			if vis.primaryStroke ~= nil then
+				vis.primaryStroke.Transparency = if vis.pulseTimer > 0 then 0 else 1
 				vis.primaryStroke.Color = if vis.pulseTimer > 0 then Color3.new(1, 1, 1) else COLOR_OUTLINE
 				vis.primaryStroke.Thickness = if vis.pulseTimer > 0 then 2 else 1
 			end
@@ -546,8 +574,8 @@ local function updateHUD()
 		local remainTicks = math.max(0, Constants.ROUND_TIMER_TICKS - math.floor(currentTickFloat))
 		local remainSec = remainTicks * Constants.TICK_MS / 1000
 		local secs = math.floor(remainSec)
-		local cs = math.floor((remainSec - secs) * 100)
-		timerLbl.Text = string.format("%02d:%02d", secs, cs)
+		local cs = math.round((remainSec - secs) * 100)
+		timerLbl.Text = string.format("%02d.%02d", secs, cs)
 		timerLbl.TextColor3 = if berserkActive then Color3.fromRGB(248, 113, 113) else COLOR_TEXT
 	end
 
@@ -934,74 +962,6 @@ local function updateControlLabels()
 	end
 end
 
-local function buildHeroSilhouette(parent: Frame, scale: number, ox: number, oy: number)
-	local cloak = Instance.new("Frame")
-	cloak.Position = UDim2.fromOffset(math.round(ox + 14 * scale), math.round(oy + 24 * scale))
-	cloak.Size = UDim2.fromOffset(math.round(10 * scale), math.round(34 * scale))
-	cloak.BackgroundColor3 = Color3.fromRGB(185, 28, 28)
-	cloak.BorderSizePixel = 0
-	cloak.ZIndex = 6
-	cloak.Parent = parent
-
-	local body = Instance.new("Frame")
-	body.Position = UDim2.fromOffset(math.round(ox + 22 * scale), math.round(oy + 20 * scale))
-	body.Size = UDim2.fromOffset(math.round(30 * scale), math.round(42 * scale))
-	body.BackgroundColor3 = Color3.fromRGB(56, 189, 248)
-	body.BorderSizePixel = 0
-	body.ZIndex = 7
-	body.Parent = parent
-
-	local shield = Instance.new("Frame")
-	shield.Position = UDim2.fromOffset(math.round(ox + 50 * scale), math.round(oy + 28 * scale))
-	shield.Size = UDim2.fromOffset(math.round(12 * scale), math.round(22 * scale))
-	shield.BackgroundColor3 = Color3.fromRGB(226, 232, 240)
-	shield.BorderSizePixel = 0
-	shield.ZIndex = 8
-	shield.Parent = parent
-
-	local helm = Instance.new("Frame")
-	helm.Position = UDim2.fromOffset(math.round(ox + 20 * scale), math.round(oy + 6 * scale))
-	helm.Size = UDim2.fromOffset(math.round(34 * scale), math.round(16 * scale))
-	helm.BackgroundColor3 = COLOR_GOLD
-	helm.BorderSizePixel = 0
-	helm.ZIndex = 7
-	helm.Parent = parent
-
-	local visor = Instance.new("Frame")
-	visor.Position = UDim2.fromOffset(math.round(ox + 27 * scale), math.round(oy + 14 * scale))
-	visor.Size = UDim2.fromOffset(math.round(22 * scale), math.round(6 * scale))
-	visor.BackgroundColor3 = COLOR_OUTLINE
-	visor.BorderSizePixel = 0
-	visor.ZIndex = 8
-	visor.Parent = parent
-end
-
-local function buildFoeSilhouette(parent: Frame)
-	local body = Instance.new("Frame")
-	body.Position = UDim2.fromOffset(26, 28)
-	body.Size = UDim2.fromOffset(48, 52)
-	body.BackgroundColor3 = Color3.fromRGB(217, 178, 120)
-	body.BorderSizePixel = 0
-	body.ZIndex = 7
-	body.Parent = parent
-
-	local eyeL = Instance.new("Frame")
-	eyeL.Position = UDim2.fromOffset(34, 42)
-	eyeL.Size = UDim2.fromOffset(10, 8)
-	eyeL.BackgroundColor3 = COLOR_GOLD
-	eyeL.BorderSizePixel = 0
-	eyeL.ZIndex = 8
-	eyeL.Parent = parent
-
-	local eyeR = Instance.new("Frame")
-	eyeR.Position = UDim2.fromOffset(56, 42)
-	eyeR.Size = UDim2.fromOffset(10, 8)
-	eyeR.BackgroundColor3 = COLOR_GOLD
-	eyeR.BorderSizePixel = 0
-	eyeR.ZIndex = 8
-	eyeR.Parent = parent
-end
-
 function BattleReplayer.Init(safeViewport: Frame)
 	BattleReplayer.Destroy()
 
@@ -1010,6 +970,7 @@ function BattleReplayer.Init(safeViewport: Frame)
 	root.Size = UDim2.fromOffset(Constants.VIRTUAL_WIDTH, Constants.VIRTUAL_HEIGHT)
 	root.Position = UDim2.fromOffset(0, 0)
 	root.BackgroundColor3 = COLOR_BG_DEEP
+	root.BackgroundTransparency = 1
 	root.BorderSizePixel = 0
 	root.Visible = false
 	root.ZIndex = 2
@@ -1037,6 +998,7 @@ function BattleReplayer.Init(safeViewport: Frame)
 		COLOR_TEXT,
 		true
 	)
+	top.ZIndex = 20
 	topRoundLbl = makeLabel(
 		top,
 		"RoundLbl",
@@ -1061,6 +1023,7 @@ function BattleReplayer.Init(safeViewport: Frame)
 		3
 	)
 	enemyPanelRef = enemyPanel
+	Figures.trim(enemyPanel, 360, ENEMY_H)
 	for _, cx in { 76, 232 } do
 		local clasp = Instance.new("Frame")
 		clasp.Position = UDim2.fromOffset(cx, 6)
@@ -1142,11 +1105,19 @@ function BattleReplayer.Init(safeViewport: Frame)
 	eItems.BackgroundTransparency = 1
 	eItems.ZIndex = 8
 	eItems.Parent = root
+	initTiles(eItems, Constants.ENEMY_GRID_ROWS * Constants.ENEMY_GRID_COLS)
 	enemyItemsLayer = eItems
 
 	-- 3. ArenaStage (226 px)
+	local window = Instance.new("Frame")
+	window.Name = "ArenaWindow"
+	window.BackgroundTransparency = 1
+	window.ClipsDescendants = true
+	window.ZIndex = 4
+	window.Parent = root
+	arenaWindow = window
 	local arena = makeBox(
-		root,
+		window,
 		"ArenaStage",
 		UDim2.fromOffset(0, ARENA_Y),
 		UDim2.fromOffset(360, ARENA_H),
@@ -1157,6 +1128,7 @@ function BattleReplayer.Init(safeViewport: Frame)
 	)
 	arena.ClipsDescendants = true
 	arenaRef = arena
+	Figures.forest(arena, ARENA_H)
 	ParallaxBackdrop.Init(arena, 360, ARENA_H)
 
 	-- Berserk crimson border overlay (pre-allocated)
@@ -1255,7 +1227,9 @@ function BattleReplayer.Init(safeViewport: Frame)
 		5
 	)
 	playerCard = pCard
-	buildHeroSilhouette(pCard, 1.25, 4, 4)
+	playerScale = Instance.new("UIScale")
+	playerScale.Parent = pCard
+	Figures.hero(pCard, 1.25, 4, 4)
 	local pFlash = Instance.new("Frame")
 	pFlash.Name = "HitFlash"
 	pFlash.Size = UDim2.fromScale(1, 1)
@@ -1277,7 +1251,9 @@ function BattleReplayer.Init(safeViewport: Frame)
 		5
 	)
 	enemyCard = eCard
-	buildFoeSilhouette(eCard)
+	enemyScale = Instance.new("UIScale")
+	enemyScale.Parent = eCard
+	Figures.foe(eCard)
 	local eFlash = Instance.new("Frame")
 	eFlash.Name = "HitFlash"
 	eFlash.Size = UDim2.fromScale(1, 1)
@@ -1348,7 +1324,7 @@ function BattleReplayer.Init(safeViewport: Frame)
 		2,
 		32
 	)
-	cBanner.BackgroundTransparency = 0.08
+	cBanner.BackgroundTransparency = 0.23
 	cBanner.Visible = false
 	calloutBanner = cBanner
 	calloutLbl = makeLabel(
@@ -1477,10 +1453,10 @@ function BattleReplayer.Init(safeViewport: Frame)
 	timerLbl = makeLabel(
 		ctrl,
 		"Timer",
-		"30:00",
+		"30.00",
 		UDim2.fromOffset(8, 4),
 		UDim2.fromOffset(64, 26),
-		12,
+		15,
 		COLOR_TEXT,
 		true,
 		Enum.TextXAlignment.Center
@@ -1489,12 +1465,12 @@ function BattleReplayer.Init(safeViewport: Frame)
 	local function makeSpeedButton(name: string, x: number, w: number, text: string): TextButton
 		local btn = Instance.new("TextButton")
 		btn.Name = name
-		btn.Position = UDim2.fromOffset(x, 5)
-		btn.Size = UDim2.fromOffset(w, 24)
+		btn.Position = UDim2.fromOffset(x, 2)
+		btn.Size = UDim2.fromOffset(w, 30)
 		btn.BackgroundColor3 = COLOR_UNLOCKED
 		btn.BorderSizePixel = 0
-		btn.Font = Enum.Font.Code
-		btn.TextSize = 10
+		btn.Font = Enum.Font.GothamBold
+		btn.TextSize = 12
 		btn.TextColor3 = COLOR_MUTED
 		btn.Text = text
 		btn.ZIndex = 6
@@ -1521,12 +1497,12 @@ function BattleReplayer.Init(safeViewport: Frame)
 
 	local skBtn = Instance.new("TextButton")
 	skBtn.Name = "SkipBtn"
-	skBtn.Position = UDim2.fromOffset(266, 5)
-	skBtn.Size = UDim2.fromOffset(84, 24)
+	skBtn.Position = UDim2.fromOffset(266, 2)
+	skBtn.Size = UDim2.fromOffset(84, 30)
 	skBtn.BackgroundColor3 = Color3.fromRGB(153, 84, 20)
 	skBtn.BorderSizePixel = 0
-	skBtn.Font = Enum.Font.Code
-	skBtn.TextSize = 10
+	skBtn.Font = Enum.Font.GothamBold
+	skBtn.TextSize = 12
 	skBtn.TextColor3 = COLOR_TEXT
 	skBtn.Text = "SKIP >>"
 	skBtn.ZIndex = 6
@@ -1534,47 +1510,84 @@ function BattleReplayer.Init(safeViewport: Frame)
 	UITheme.styleBevel(skBtn, "PrimaryGold")
 
 	-- 5. HeroBagPanel (200 px, stitched dark-plum leather casing, 8x6 + 2x6 Live Buff Tray)
+	local host = Instance.new("Frame")
+	host.Name = "MovingBag"
+	host.ClipsDescendants = true
+	host.Size = UDim2.fromOffset(360, HERO_H)
+	host.BackgroundTransparency = 1
+	host.ZIndex = 10
+	host.Parent = root
+	bagHost = host
+	bagScale = Instance.new("UIScale")
+	bagScale.Parent = host
 	local heroPanel = makeBox(
-		root,
+		host,
 		"BattleHeroBag",
-		UDim2.fromOffset(0, HERO_Y),
+		UDim2.fromOffset(0, 0),
 		UDim2.fromOffset(360, HERO_H),
 		Color3.fromRGB(48, 30, 52),
 		COLOR_OUTLINE,
 		2,
 		3
 	)
-	heroPanelRef = heroPanel
-	for _, cx in { 18, 336 } do
-		local clasp = Instance.new("Frame")
-		clasp.Position = UDim2.fromOffset(cx, 38)
-		clasp.Size = UDim2.fromOffset(6, 14)
-		clasp.BackgroundColor3 = Color3.fromRGB(202, 138, 4)
-		clasp.BorderSizePixel = 0
-		clasp.ZIndex = 5
-		clasp.Parent = heroPanel
+
+	heroPanel.BackgroundColor3 = Color3.fromRGB(22, 16, 36)
+	local flap = makeBox(
+		heroPanel,
+		"Lid",
+		UDim2.fromOffset(45, 5),
+		UDim2.fromOffset(254, 33),
+		Color3.fromRGB(57, 34, 66),
+		Color3.fromRGB(129, 78, 103),
+		1,
+		2
+	)
+	bagPanel = flap
+	Figures.trim(flap, 254, 33)
+	for i = 1, 4 do
+		local x = if i == 1 then 51 else 104 + (i - 2) * 46
+		local slot = makeLabel(
+			heroPanel,
+			"Companion" .. i,
+			"",
+			UDim2.fromOffset(x, 7),
+			UDim2.fromOffset(42, 19),
+			9,
+			if i == 1 then Color3.fromRGB(88, 220, 255) else COLOR_GOLD,
+			true,
+			Enum.TextXAlignment.Center
+		)
+		slot.ZIndex = 6
+		slot.BackgroundTransparency = 0
+		slot.BackgroundColor3 = Color3.fromRGB(58, 41, 85)
+		companions[i] = slot
 	end
-	makeLabel(
+	heroBagTitle = makeLabel(
 		heroPanel,
 		"HeroBagHeader",
-		"YOUR BAG (24x24)",
-		UDim2.fromOffset(HERO_GRID_X, 10),
-		UDim2.fromOffset(180, 24),
+		"BACKPACK",
+		UDim2.fromOffset(HERO_GRID_X + 14, 26),
+		UDim2.fromOffset(156, 13),
 		10,
 		COLOR_MUTED,
-		true
+		true,
+		Enum.TextXAlignment.Center
 	)
-	makeLabel(
+	heroBagTitle.BackgroundTransparency = 0
+	heroBagTitle.BackgroundColor3 = Color3.fromRGB(57, 34, 66)
+	heroBagTitle.ZIndex = 6
+	local buffHeading = makeLabel(
 		heroPanel,
 		"BuffHeader",
 		"BUFFS",
-		UDim2.fromOffset(BUFF_TRAY_X, 10),
-		UDim2.fromOffset(48, 24),
+		UDim2.fromOffset(BUFF_TRAY_X - 4, 10),
+		UDim2.fromOffset(44, 22),
 		9,
 		COLOR_BUFF_GREEN,
 		true,
 		Enum.TextXAlignment.Center
 	)
+	buffHeading.ZIndex = 6
 
 	for row = 1, Constants.GRID_MAX_ROWS do
 		for col = 1, Constants.GRID_MAX_COLS do
@@ -1592,6 +1605,7 @@ function BattleReplayer.Init(safeViewport: Frame)
 				1,
 				4
 			)
+			Skin.grid(cell)
 			heroGridCells[idx] = cell
 			heroGridStrokes[idx] = stroke
 		end
@@ -1625,7 +1639,9 @@ function BattleReplayer.Init(safeViewport: Frame)
 	hItems.Size = UDim2.fromOffset(360, 640)
 	hItems.BackgroundTransparency = 1
 	hItems.ZIndex = 8
-	hItems.Parent = root
+	hItems.Position = UDim2.fromOffset(0, -HERO_Y)
+	hItems.Parent = host
+	initTiles(hItems, Constants.GRID_MAX_CELLS)
 	heroItemsLayer = hItems
 
 	-- VFX overlay housing FloatingTextPool (40) & ItemFlashPool (20)
@@ -1737,7 +1753,7 @@ function BattleReplayer.Init(safeViewport: Frame)
 		1,
 		52
 	)
-	buildHeroSilhouette(heroMini, 1.0, 8, 8)
+	Figures.hero(heroMini, 1.0, 8, 8)
 	makeLabel(
 		heroMini,
 		"Lbl",
@@ -2058,6 +2074,9 @@ function BattleReplayer.Init(safeViewport: Frame)
 				return
 			end
 			exitingToPrep = true
+			FloatingTextPool.Clear()
+			ItemFlashPool.Clear()
+			resetProjectiles()
 			if resultBanner ~= nil then
 				resultBanner.Visible = false
 			end
@@ -2065,24 +2084,9 @@ function BattleReplayer.Init(safeViewport: Frame)
 				viewBagBtn.Visible = false
 			end
 			local cb = onBackCallback
-			cancelTweens()
-			local myToken = transitionToken
-			local dur = 0.28
-			tweenPos(enemyPanelRef, UDim2.fromOffset(0, -150), dur, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
-			tweenPos(enemyItemsLayer, UDim2.fromOffset(0, -186), dur, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
-			tweenPos(ctrlStripRef, UDim2.fromOffset(0, 650), dur, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
-			tweenPos(arenaRef, UDim2.fromOffset(0, 36), dur, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
-			tweenPos(heroPanelRef, UDim2.fromOffset(0, 188), dur, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
-			tweenPos(heroItemsLayer, UDim2.fromOffset(0, -252), dur, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
-			task.delay(dur + 0.02, function()
-				if transitionToken ~= myToken then
-					return
-				end
-				BattleReplayer.Stop()
-				if cb ~= nil then
-					cb()
-				end
-			end)
+			if cb then
+				cb()
+			end
 		end)
 	)
 end
@@ -2107,7 +2111,7 @@ function BattleReplayer.Play(
 	isPaused = false
 	isFinished = false
 	exitingToPrep = false
-	introTimer = 0.55
+	introTimer = 0.62
 	postWinDelay = 0
 	waitingForResult = false
 	shakeTimer = 0
@@ -2162,23 +2166,31 @@ function BattleReplayer.Play(
 
 	-- Style Hero 8x6 grid mask (bright unlocked / recessed locked contrast)
 	local tierDef = BackpackTiers.getTier(tierId)
+	if bagPanel then
+		Figures.colorBag(bagPanel, tierDef.unlockedCount)
+	end
+	if heroBagTitle then
+		heroBagTitle.Text = string.upper(tierDef.id) .. "  ◆  " .. tierDef.unlockedCount .. " SLOTS"
+		heroBagTitle.TextColor3 = COLOR_GOLD
+	end
 	for idx = 1, Constants.GRID_MAX_CELLS do
 		local f = heroGridCells[idx]
 		if f ~= nil then
 			local col = ((idx - 1) % Constants.GRID_MAX_COLS) + 1
 			local row = math.floor((idx - 1) / Constants.GRID_MAX_COLS) + 1
+			Skin.apply(f, idx, tierDef.mask, tierDef.unlockedCount)
 			local unlocked = tierDef.mask[idx]
 			if unlocked then
 				f.BackgroundColor3 = if (col + row) % 2 == 0 then COLOR_UNLOCKED_CELL else COLOR_UNLOCKED_ALT
 				f.BackgroundTransparency = 0
 			else
 				f.BackgroundColor3 = COLOR_LOCKED_CELL
-				f.BackgroundTransparency = 0.35
+				f.BackgroundTransparency = 1
 			end
 			local stroke = heroGridStrokes[idx]
 			if stroke ~= nil then
 				stroke.Color = if unlocked then COLOR_UNLOCKED_BORDER else COLOR_LOCKED_BORDER
-				stroke.Transparency = if unlocked then 0 else 0.72
+				stroke.Transparency = if unlocked then 0 else 1
 			end
 		end
 	end
@@ -2218,29 +2230,20 @@ function BattleReplayer.Play(
 	updateControlLabels()
 	updateHUD()
 
-	-- Seamless slide-in entry: EnemyBag slides down from top, ControlStrip slides up
 	resetPanelPositions()
-	if enemyPanelRef ~= nil then
-		enemyPanelRef.Position = UDim2.fromOffset(0, -ENEMY_H)
-	end
-	if enemyItemsLayer ~= nil then
-		enemyItemsLayer.Position = UDim2.fromOffset(0, -180)
-	end
-	if ctrlStripRef ~= nil then
-		ctrlStripRef.Position = UDim2.fromOffset(0, CTRL_Y + 24)
-	end
 	root.Visible = true
-	tweenPos(enemyPanelRef, UDim2.fromOffset(0, ENEMY_Y), 0.26, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-	tweenPos(enemyItemsLayer, UDim2.fromOffset(0, 0), 0.26, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-	tweenPos(ctrlStripRef, UDim2.fromOffset(0, CTRL_Y), 0.26, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-
 	if calloutBanner ~= nil and calloutLbl ~= nil then
+		calloutBanner.Position = UDim2.fromOffset(70, 58)
 		calloutLbl.Text = "ROUND " .. tostring(roundNum)
 		calloutBanner.Visible = true
 	end
 
 	-- Frame-batched replay loop (single HUD update per RenderStepped)
 	renderConn = RunService.RenderStepped:Connect(function(dt: number)
+		if moving then
+			ParallaxBackdrop.Step(dt, 90)
+			return
+		end
 		FloatingTextPool.Step(dt)
 		ItemFlashPool.Step(dt)
 		stepProjectiles(dt)
@@ -2293,11 +2296,14 @@ function BattleReplayer.Play(
 			introTimer = math.max(0, introTimer - dt)
 			ParallaxBackdrop.Step(dt, 18)
 			if calloutBanner ~= nil and calloutLbl ~= nil then
+				local beat = if introTimer > 0.29 then (0.62 - introTimer) / 0.33 else (0.29 - introTimer) / 0.29
+				calloutBanner.Position = UDim2.fromOffset(70, 74 - math.round(16 * (1 - beat) ^ 4))
+				calloutLbl.TextSize = 22 + math.round(3 * math.sin(beat * math.pi))
 				if introTimer <= 0 then
 					calloutBanner.Visible = false
 					consumeEventsUpTo(0, false)
 					updateHUD()
-				elseif introTimer <= 0.27 then
+				elseif introTimer <= 0.29 then
 					calloutLbl.Text = "BATTLE!"
 				end
 			end
@@ -2333,7 +2339,6 @@ function BattleReplayer.SetSpeed3xUnlocked(unlocked: boolean)
 end
 
 function BattleReplayer.Stop()
-	cancelTweens()
 	if renderConn ~= nil then
 		renderConn:Disconnect()
 		renderConn = nil
@@ -2369,6 +2374,10 @@ function BattleReplayer.Destroy()
 	FloatingTextPool.Destroy()
 	ItemFlashPool.Destroy()
 	ParallaxBackdrop.Destroy()
+	table.clear(companions)
+	bagPanel = nil
+	heroBagTitle = nil
+	table.clear(pools)
 	table.clear(heroGridCells)
 	table.clear(heroGridStrokes)
 	table.clear(playerSlotPos)
@@ -2386,8 +2395,13 @@ function BattleReplayer.Destroy()
 	rootFrame = nil
 	enemyPanelRef = nil
 	arenaRef = nil
+	arenaWindow = nil
+	bagHost = nil
+	bagScale = nil
+	playerScale = nil
+	enemyScale = nil
 	ctrlStripRef = nil
-	heroPanelRef = nil
+
 	enemyItemsLayer = nil
 	heroItemsLayer = nil
 	topRoundLbl = nil

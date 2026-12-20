@@ -63,8 +63,8 @@ local Rounds: { RoundConfig } = {
 		timeoutPolicy = "SuddenDeathTo60s",
 		stats = scaleStats(1, false, false),
 		enemyItems = {
-			makeEnemyItem("e1_1", "wooden_sword", 2, 2),
-			makeEnemyItem("e1_2", "buckler", 4, 2),
+			makeEnemyItem("e1_1", "training_blade", 2, 2),
+			makeEnemyItem("e1_2", "oak_buckler", 4, 2),
 		},
 	},
 	{
@@ -75,8 +75,8 @@ local Rounds: { RoundConfig } = {
 		timeoutPolicy = "SuddenDeathTo60s",
 		stats = scaleStats(2, false, false),
 		enemyItems = {
-			makeEnemyItem("e2_1", "club", 2, 2),
-			makeEnemyItem("e2_2", "iron_fang", 4, 2),
+			makeEnemyItem("e2_1", "heavy_club", 2, 2),
+			makeEnemyItem("e2_2", "thorn_fang", 4, 2),
 		},
 	},
 	{
@@ -87,8 +87,8 @@ local Rounds: { RoundConfig } = {
 		timeoutPolicy = "SuddenDeathTo60s",
 		stats = scaleStats(3, false, false),
 		enemyItems = {
-			makeEnemyItem("e3_1", "steel_dagger", 2, 2),
-			makeEnemyItem("e3_2", "leather_vest", 4, 2),
+			makeEnemyItem("e3_1", "iron_dagger", 2, 2),
+			makeEnemyItem("e3_2", "quilted_jerkin", 4, 2),
 		},
 	},
 	{
@@ -99,9 +99,9 @@ local Rounds: { RoundConfig } = {
 		timeoutPolicy = "SuddenDeathTo60s",
 		stats = scaleStats(4, false, false),
 		enemyItems = {
-			makeEnemyItem("e4_1", "wooden_sword", 1, 2),
-			makeEnemyItem("e4_2", "club", 3, 2),
-			makeEnemyItem("e4_3", "buckler", 5, 2),
+			makeEnemyItem("e4_1", "training_blade", 1, 2),
+			makeEnemyItem("e4_2", "heavy_club", 3, 2),
+			makeEnemyItem("e4_3", "oak_buckler", 5, 2),
 		},
 	},
 	{
@@ -112,9 +112,9 @@ local Rounds: { RoundConfig } = {
 		timeoutPolicy = "SuddenDeathTo60s",
 		stats = scaleStats(5, false, false),
 		enemyItems = {
-			makeEnemyItem("e5_1", "thorns_armor", 2, 2),
-			makeEnemyItem("e5_2", "venom_vial", 5, 2),
-			makeEnemyItem("e5_3", "steel_dagger", 4, 3),
+			makeEnemyItem("e5_1", "spiked_hauberk", 2, 2),
+			makeEnemyItem("e5_2", "venom_phial", 5, 2),
+			makeEnemyItem("e5_3", "iron_dagger", 4, 3),
 		},
 	},
 	{
@@ -125,9 +125,9 @@ local Rounds: { RoundConfig } = {
 		timeoutPolicy = "SuddenDeathTo60s",
 		stats = scaleStats(6, true, false),
 		enemyItems = {
-			makeEnemyItem("e6_1", "spiked_club", 1, 2),
-			makeEnemyItem("e6_2", "plated_vest", 3, 2),
-			makeEnemyItem("e6_3", "health_potion", 5, 1),
+			makeEnemyItem("e6_1", "spiked_maul", 1, 2),
+			makeEnemyItem("e6_2", "plated_cuirass", 3, 2),
+			makeEnemyItem("e6_3", "red_flask", 5, 1),
 		},
 	},
 	{
@@ -138,9 +138,9 @@ local Rounds: { RoundConfig } = {
 		timeoutPolicy = "SuddenDeathTo60s",
 		stats = scaleStats(7, false, false),
 		enemyItems = {
-			makeEnemyItem("e7_1", "hunter_bow", 2, 1),
-			makeEnemyItem("e7_2", "quiver", 4, 1),
-			makeEnemyItem("e7_3", "venom_vial", 5, 3),
+			makeEnemyItem("e7_1", "short_bow", 2, 1),
+			makeEnemyItem("e7_2", "leather_quiver", 4, 1),
+			makeEnemyItem("e7_3", "venom_phial", 5, 3),
 		},
 	},
 	{
@@ -151,9 +151,9 @@ local Rounds: { RoundConfig } = {
 		timeoutPolicy = "SuddenDeathTo60s",
 		stats = scaleStats(8, false, false),
 		enemyItems = {
-			makeEnemyItem("e8_1", "apprentice_staff", 2, 1),
-			makeEnemyItem("e8_2", "fire_scroll", 4, 1),
-			makeEnemyItem("e8_3", "swift_gem", 5, 3),
+			makeEnemyItem("e8_1", "training_staff", 2, 1),
+			makeEnemyItem("e8_2", "fire_scroll", 3, 1),
+			makeEnemyItem("e8_3", "quick_crystal", 5, 3),
 		},
 	},
 	{
@@ -164,9 +164,9 @@ local Rounds: { RoundConfig } = {
 		timeoutPolicy = "SurviveToWin",
 		stats = scaleStats(9, false, false),
 		enemyItems = {
-			makeEnemyItem("e9_1", "plated_vest", 1, 2),
-			makeEnemyItem("e9_2", "spiked_buckler", 4, 2),
-			makeEnemyItem("e9_3", "thorns_armor", 4, 3),
+			makeEnemyItem("e9_1", "plated_cuirass", 1, 2),
+			makeEnemyItem("e9_2", "spiked_targe", 4, 2),
+			makeEnemyItem("e9_3", "spiked_hauberk", 4, 4),
 		},
 	},
 	{
@@ -177,9 +177,9 @@ local Rounds: { RoundConfig } = {
 		timeoutPolicy = "SuddenDeathTo60s",
 		stats = scaleStats(10, false, false),
 		enemyItems = {
-			makeEnemyItem("e10_1", "venom_dagger", 1, 2),
-			makeEnemyItem("e10_2", "frost_shard", 3, 2),
-			makeEnemyItem("e10_3", "battle_axe", 4, 3),
+			makeEnemyItem("e10_1", "viper_stiletto", 1, 2),
+			makeEnemyItem("e10_2", "frost_arrow", 3, 2),
+			makeEnemyItem("e10_3", "war_cleaver", 4, 3),
 		},
 	},
 	{
@@ -190,9 +190,9 @@ local Rounds: { RoundConfig } = {
 		timeoutPolicy = "SuddenDeathTo60s",
 		stats = scaleStats(11, false, false),
 		enemyItems = {
-			makeEnemyItem("e11_1", "tempered_blade", 1, 2),
-			makeEnemyItem("e11_2", "flame_staff", 3, 1),
-			makeEnemyItem("e11_3", "chrono_gem", 5, 2),
+			makeEnemyItem("e11_1", "tempered_longsword", 1, 2),
+			makeEnemyItem("e11_2", "flame_scepter", 3, 1),
+			makeEnemyItem("e11_3", "chrono_prism", 4, 4),
 		},
 	},
 	{
@@ -203,10 +203,10 @@ local Rounds: { RoundConfig } = {
 		timeoutPolicy = "SuddenDeathTo60s",
 		stats = scaleStats(12, false, true),
 		enemyItems = {
-			makeEnemyItem("e12_1", "vampiric_axe", 1, 1),
-			makeEnemyItem("e12_2", "runed_thorns", 4, 1),
-			makeEnemyItem("e12_3", "chrono_gem", 1, 4),
-			makeEnemyItem("e12_4", "frost_bow", 4, 3),
+			makeEnemyItem("e12_1", "blood_cleaver", 1, 1),
+			makeEnemyItem("e12_2", "juggernaut_plate", 4, 1),
+			makeEnemyItem("e12_3", "chrono_prism", 1, 4),
+			makeEnemyItem("e12_4", "frost_longbow", 4, 4, 90),
 		},
 	},
 }

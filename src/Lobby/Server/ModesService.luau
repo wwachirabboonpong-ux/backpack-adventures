@@ -59,7 +59,7 @@ local function makeFixedTowerLoadout(prefix: string): { ItemInstance }
 	return {
 		{
 			uid = prefix .. "_sw",
-			configId = "wooden_sword",
+			configId = "training_blade",
 			gridCol = 2,
 			gridRow = 2,
 			rotation = 0,
@@ -69,7 +69,7 @@ local function makeFixedTowerLoadout(prefix: string): { ItemInstance }
 		},
 		{
 			uid = prefix .. "_bk",
-			configId = "buckler",
+			configId = "oak_buckler",
 			gridCol = 3,
 			gridRow = 2,
 			rotation = 0,
@@ -79,7 +79,7 @@ local function makeFixedTowerLoadout(prefix: string): { ItemInstance }
 		},
 		{
 			uid = prefix .. "_wh",
-			configId = "whetstone",
+			configId = "iron_whetstone",
 			gridCol = 2,
 			gridRow = 4,
 			rotation = 0,

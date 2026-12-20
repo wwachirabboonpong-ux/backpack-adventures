@@ -106,6 +106,9 @@ function CombatSimulator.simulate(
 		else Constants.ROUND_TIMER_TICKS
 
 	local actionsThisTick = 0
+	local function has(actor: CombatantState, id: string): boolean
+		return actor.powers ~= nil and actor.powers[id] == true
+	end
 	local currentTick = 0
 	local berserkEntered = false
 
@@ -288,17 +291,30 @@ function CombatSimulator.simulate(
 
 		-- Block gain
 		if item.blockCoeff > 0 then
-			local blockGain = math.max(0, math.round(safeNum(actor.stats.totalAtk * item.blockCoeff)))
+			local blockGain = math.max(
+				0,
+				math.round(
+					safeNum(actor.stats.totalAtk * item.blockCoeff * (if has(actor, "ironclad") then 1.08 else 1))
+				)
+			)
 			actor.block += blockGain
 			pushEvent(EventType.BlockGain, actor, item.rowMajorIndex, 0, 0, blockGain, actor.hp, actor.block)
 		end
 
+		if item.cleanseBleed then
+			actor.bleedCap = actor.stats.maxHp
+			actor.statuses.Bleed = 0
+		end
+		if item.cleanseHealReduce then
+			actor.statuses.HealReduce = 0
+		end
 		-- Heal gain
 		if item.healCoeff > 0 then
 			local healRaw = actor.stats.maxHp * item.healCoeff
 			applyHealing(actor, healRaw, item.rowMajorIndex, false)
 		end
 
+		local landed = true
 		-- Direct attack
 		if item.damageCoeff > 0 then
 			local focusBonus = (actor.statuses.Focus or 0) * 0.01
@@ -308,23 +324,50 @@ function CombatSimulator.simulate(
 
 			local hit = item.alwaysHits or rng:chance(hitProb)
 			if not hit then
+				landed = false
 				pushEvent(EventType.Miss, actor, item.rowMajorIndex, 0, 0, 0, opponent.hp, opponent.block)
 			else
 				local critChance = math.clamp(actor.stats.bonusCritChance + item.bonusCritPct, 0, 1)
 				local isCrit = rng:chance(critChance)
 				local critMult = if isCrit then (2.0 + actor.stats.bonusCritDmg) else 1.0
 
+				local final = actor.stats.finalDmgMult
+				if has(actor, "berserker") and actor.hp * 2 < actor.stats.maxHp then
+					final *= 1.10
+				end
+				if item.isSpell and has(actor, "void_caller") then
+					final *= 1.08
+				end
 				local rawDmg = CombatSimulator.computePatch134Damage(
 					actor.stats.totalAtk,
 					item.damageCoeff,
 					item.bonusDmgPct,
 					critMult,
 					actor.stats.additionalDmg,
-					actor.stats.finalDmgMult,
+					final,
 					mBerserk,
 					opponent.stats.dmgReduction
 				)
 				applyDamage(actor, opponent, rawDmg, item.rowMajorIndex, isCrit, item.piercing, item.isWeapon, false)
+
+				if has(actor, "warlord") then
+					applyStatus(actor, actor, "Spike", 3, item.rowMajorIndex)
+				end
+				if has(actor, "night_stalker") and actor.powers then
+					actor.powers.night_stalker = false
+					applyStatus(opponent, actor, "Bleed", 2, item.rowMajorIndex)
+				end
+				if isCrit then
+					if item.isWeapon and has(actor, "venom_archer") then
+						applyStatus(opponent, actor, "Poison", 2, item.rowMajorIndex)
+					end
+					if has(actor, "crimson_knight") then
+						applyStatus(opponent, actor, "Bleed", 2, item.rowMajorIndex)
+					end
+					if item.isSpell and has(actor, "storm_weaver") then
+						applyStatus(opponent, actor, "Burn", 2, item.rowMajorIndex)
+					end
+				end
 
 				-- On-Hit Status (Vamp 50%, non-consuming)
 				local vampStacks = actor.statuses.Vamp or 0
@@ -352,38 +395,46 @@ function CombatSimulator.simulate(
 					applyDamage(opponent, actor, spikeDmg, item.rowMajorIndex, false, false, false, true)
 				end
 
-				-- ListenHit chained triggers
-				local oppMap = if opponent.isPlayer then playerItemsByUid else enemyItemsByUid
+				-- Each connected ListenHit socket contributes its own reaction.
 				for oi = 1, #opponent.items do
-					local oppItem = opponent.items[oi]
-					for lh = 1, #oppItem.listenHitSourceUids do
-						local listener = oppMap[oppItem.listenHitSourceUids[lh]]
-						if listener ~= nil and listener.statusOnHit ~= nil then
-							local dest = if listener.statusOnHit.target == "Self" then opponent else actor
-							applyStatus(
-								dest,
-								opponent,
-								listener.statusOnHit.status,
-								listener.statusOnHit.stacks,
-								listener.rowMajorIndex
-							)
-						end
+					local listener = opponent.items[oi]
+					for j = 1, #listener.reactions do
+						local reaction = listener.reactions[j]
+						applyStatus(
+							if reaction.target == "Self" then opponent else actor,
+							opponent,
+							reaction.status,
+							reaction.stacks,
+							listener.rowMajorIndex
+						)
 					end
 				end
-
 				-- Charge GaugeCharge Gear Active Skill on weapon hit
 				if item.activeSkillMode == "GaugeCharge" and item.activeSkillGaugeRequired ~= nil then
 					item.activeSkillGauge += 1
 					if item.activeSkillGauge >= item.activeSkillGaugeRequired then
 						item.activeSkillGauge = 0
-						local burstDmg = math.round(rawDmg * (1 + (item.activeSkillTier or 1) * 0.25))
+						local burstDmg = math.round(rawDmg * (1 + (item.activeSkillTier or 1) / 6))
 						applyDamage(actor, opponent, burstDmg, item.rowMajorIndex, false, true, false, false)
 					end
 				end
 			end
 		end
 
-		-- Item's own statusOnHit application
+		-- Keep the deck order for mixed self and enemy effects.
+		for i = 1, #item.effects do
+			local effect = item.effects[i]
+			if landed or effect.target == "Self" then
+				applyStatus(
+					if effect.target == "Self" then actor else opponent,
+					actor,
+					effect.status,
+					effect.stacks,
+					item.rowMajorIndex
+				)
+			end
+		end
+		-- Gear status
 		if item.statusOnHit ~= nil then
 			local dest = if item.statusOnHit.target == "Self" then actor else opponent
 			applyStatus(dest, actor, item.statusOnHit.status, item.statusOnHit.stacks, item.rowMajorIndex)
@@ -392,13 +443,20 @@ function CombatSimulator.simulate(
 		-- Fire chained ActivateTarget items (e.g., Staff -> Energy Bolt)
 		for t = 1, #item.activateTargetUids do
 			local targetItem = itemsByUid[item.activateTargetUids[t]]
-			if targetItem ~= nil then
+			if targetItem ~= nil and currentTick >= (targetItem.nextTriggerTick or 0) then
+				targetItem.nextTriggerTick = currentTick + Constants.ICD_TICKS
 				triggerItem(actor, opponent, targetItem, itemsByUid, chainDepth + 1)
 			end
 		end
 	end
 
 	local function processPeriodic(c: CombatantState, opp: CombatantState)
+		if has(c, "pyromancer") then
+			applyStatus(opp, c, "Burn", 2, 0)
+		end
+		if has(c, "butterfly") then
+			applyStatus(c, c, "Regen", 3, 0)
+		end
 		c.spikeProcsInBucket = 0
 		if c.hp <= 0 then
 			return
@@ -486,6 +544,45 @@ function CombatSimulator.simulate(
 		end
 	end
 
+	local function startPowers(c: CombatantState, opp: CombatantState)
+		if has(c, "windrunner") then
+			applyStatus(c, c, "Swift", 6, 0)
+		end
+		if has(c, "chrono_sage") then
+			applyStatus(c, c, "Swift", 8, 0)
+		end
+		if has(c, "frost_mage") then
+			applyStatus(opp, c, "Freeze", 3, 0)
+		end
+		if has(c, "tracker") then
+			applyStatus(c, c, "Focus", 6, 0)
+		end
+		if has(c, "plague_hunter") then
+			applyStatus(opp, c, "Poison", 3, 0)
+		end
+		if has(c, "acolyte") then
+			applyStatus(c, c, "Regen", 2, 0)
+		end
+		if has(c, "blood_mage") then
+			applyStatus(c, c, "Vamp", 2, 0)
+			applyStatus(opp, c, "Bleed", 1, 0)
+		end
+		if has(c, "wolf") then
+			applyStatus(c, c, "Spike", 4, 0)
+		end
+		if has(c, "firefox") then
+			applyStatus(opp, c, "Burn", 4, 0)
+		end
+	end
+	local function paladinShield(c: CombatantState)
+		if has(c, "paladin") then
+			local gain = math.round(c.stats.maxHp * 0.12)
+			c.block += gain
+			pushEvent(EventType.BlockGain, c, 0, 0, 0, gain, c.hp, c.block)
+		end
+	end
+	startPowers(player, enemy)
+	startPowers(enemy, player)
 	-- Tick 0: StartOfBattle items in Row-Major order (Player -> Enemy)
 	currentTick = 0
 	for i = 1, #player.items do
@@ -511,6 +608,8 @@ function CombatSimulator.simulate(
 
 		if tick == Constants.BERSERK_START_TICKS then
 			berserkEntered = true
+			paladinShield(player)
+			paladinShield(enemy)
 			pushEvent(EventType.BerserkEnter, player, 0, 0, 0, 1, player.hp, player.block)
 			-- Trigger BerserkTrigger Gear Active Skills once
 			if not player.berserkSkillUsed then

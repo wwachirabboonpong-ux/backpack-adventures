@@ -1,0 +1,1816 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Overgeared Hero — Multi-Shape In-Run Item Catalog (96 Items / 60 Recipes)</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased p-0 m-0">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 py-5 space-y-5 min-w-0">
+
+    <!-- Header -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-4">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="space-y-1 min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold border border-[var(--border)] bg-[var(--content)] text-[var(--primary)]">
+              Multi-Shape Edition
+            </span>
+            <span class="text-xs text-[var(--muted-foreground)]">Master Plan v3.5 • Scaled by Tier &amp; Equipment Type</span>
+          </div>
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight">
+            Overgeared Hero — Full In-Run Item Catalog
+          </h1>
+          <p class="text-xs sm:text-sm text-[var(--muted-foreground)]">
+            ขยายรูปทรงครบทุกตระกูล <strong>T / T-Large, L / J / L-Large, O (2×2), Z / S, U, Cross (+), 1×4, 2×3, 3×3 Hollow-O, 3×3 Solid</strong> ปรับขนาดตามระดับและความเป็นอาวุธ/เกราะ/เวท พร้อม inner sockets กลางช่องว่าง
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <span class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--content)] font-medium">
+            <span class="inline-block w-2.5 h-2.5 rounded-sm mr-1.5 align-middle" style="background:#f59e0b"></span>BuffTarget
+          </span>
+          <span class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--content)] font-medium">
+            <span class="inline-block w-2.5 h-2.5 rounded-sm mr-1.5 align-middle" style="background:#38bdf8"></span>BuffSelf
+          </span>
+          <span class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--content)] font-medium">
+            <span class="inline-block w-2.5 h-2.5 rounded-sm mr-1.5 align-middle" style="background:#f43f5e"></span>ListenHit
+          </span>
+          <span class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--content)] font-medium">
+            <span class="inline-block w-2.5 h-2.5 rounded-sm mr-1.5 align-middle" style="background:#a855f7"></span>ActivateTarget
+          </span>
+        </div>
+      </div>
+
+      <!-- Dynamic KPI Strip -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="rounded-lg border border-[var(--border)] bg-[var(--content)] p-3">
+          <div class="text-xs text-[var(--muted-foreground)]">Total Items</div>
+          <div id="kpi-total" class="text-xl font-bold tabular-nums mt-0.5">—</div>
+          <div id="kpi-by-class" class="text-xs text-[var(--muted-foreground)]">—</div>
+        </div>
+        <div class="rounded-lg border border-[var(--border)] bg-[var(--content)] p-3">
+          <div class="text-xs text-[var(--muted-foreground)]">Shop / Merged</div>
+          <div id="kpi-split" class="text-xl font-bold tabular-nums mt-0.5">—</div>
+          <div id="kpi-tiers" class="text-xs text-[var(--muted-foreground)]">—</div>
+        </div>
+        <div class="rounded-lg border border-[var(--border)] bg-[var(--content)] p-3">
+          <div class="text-xs text-[var(--muted-foreground)]">Merge Recipes</div>
+          <div id="kpi-recipes" class="text-xl font-bold tabular-nums mt-0.5">—</div>
+          <div id="kpi-integrity" class="text-xs text-[var(--success)] font-medium">—</div>
+        </div>
+        <div class="rounded-lg border border-[var(--border)] bg-[var(--content)] p-3">
+          <div class="text-xs text-[var(--muted-foreground)]">Distinct Shapes</div>
+          <div id="kpi-shapes" class="text-xl font-bold tabular-nums mt-0.5">—</div>
+          <div class="text-xs text-[var(--muted-foreground)]">1×1 up to 3×3 Hollow/Solid</div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Primary Tabs -->
+    <nav class="flex items-center gap-2 overflow-x-auto whitespace-nowrap border-b border-[var(--border)] pb-2" role="tablist">
+      <button data-tab="catalog" id="nav-catalog" class="tab-btn px-4 py-2 rounded-lg text-sm font-semibold border border-[var(--border)] transition">
+        Item Catalog
+      </button>
+      <button data-tab="trees" id="nav-trees" class="tab-btn px-4 py-2 rounded-lg text-sm font-semibold border border-[var(--border)] transition">
+        Merge Trees (10)
+      </button>
+      <button data-tab="lab" id="nav-lab" class="tab-btn px-4 py-2 rounded-lg text-sm font-semibold border border-[var(--border)] transition">
+        Merge Lab &amp; R12 Builds (9)
+      </button>
+    </nav>
+
+    <!-- Shared Class Pill Strip -->
+    <div class="flex items-center gap-2 overflow-x-auto whitespace-nowrap">
+      <span class="text-xs font-medium text-[var(--muted-foreground)] mr-1">Class:</span>
+      <button data-cls="All" class="cls-pill px-3 py-1.5 rounded-full text-xs font-semibold border border-[var(--border)] transition">All</button>
+      <button data-cls="Universal" class="cls-pill px-3 py-1.5 rounded-full text-xs font-semibold border border-[var(--border)] transition">Universal</button>
+      <button data-cls="Warrior" class="cls-pill px-3 py-1.5 rounded-full text-xs font-semibold border border-[var(--border)] transition">Warrior</button>
+      <button data-cls="Ranger" class="cls-pill px-3 py-1.5 rounded-full text-xs font-semibold border border-[var(--border)] transition">Ranger</button>
+      <button data-cls="Wizard" class="cls-pill px-3 py-1.5 rounded-full text-xs font-semibold border border-[var(--border)] transition">Wizard</button>
+    </div>
+
+    <!-- TAB 1: ITEM CATALOG -->
+    <section id="tab-catalog" class="space-y-4">
+      <!-- Collapsible Shape & Tier Scaling Guide -->
+      <details class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 sm:p-4">
+        <summary class="cursor-pointer text-xs sm:text-sm font-bold flex items-center justify-between gap-2 select-none">
+          <span>Shape &amp; Tier Scaling Guide (วิธีปรับขนาดให้เหมาะกับระดับและประเภท)</span>
+          <span class="text-xs font-normal text-[var(--muted-foreground)]">Click to expand</span>
+        </summary>
+        <div class="mt-3 pt-3 border-t border-[var(--border)] grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+          <div class="rounded-lg border border-[var(--border)] bg-[var(--content)] p-3 space-y-1">
+            <div class="font-bold text-[var(--foreground)]">Base Shop (1–6 cells)</div>
+            <p class="text-[var(--muted-foreground)]">ขวดยา/มีด/แหวน <strong>1×1</strong> · มีด/ตำรา/คทาฝึก <strong>1×2 / 2×1</strong> · ธนูสั้น/โล่กลาง <strong>L-Mini / O (2×2)</strong> · เกราะ/กับดัก/เครื่องรางขั้นสูง <strong>T / U / Cross (+) / 2×3</strong></p>
+          </div>
+          <div class="rounded-lg border border-[var(--border)] bg-[var(--content)] p-3 space-y-1">
+            <div class="font-bold text-[var(--foreground)]">Tier 1 Merged (3–6 cells)</div>
+            <p class="text-[var(--muted-foreground)]">ขยับเป็นทรงแทคติคอลที่มีมุม/กระเป๋าซ้อน Socket เช่น <strong>1×3, L/J, Z, O (2×2), T-Shape, U-Shape</strong> และชุดเกราะใหญ่ <strong>2×3</strong></p>
+          </div>
+          <div class="rounded-lg border border-[var(--border)] bg-[var(--content)] p-3 space-y-1">
+            <div class="font-bold text-[var(--foreground)]">Tier 2 / Apex Finishers (4–9 cells)</div>
+            <p class="text-[var(--muted-foreground)]">อาวุธยาว <strong>1×4 / T-Large / L-Large</strong> · นิวเคลียร์/โล่ใหญ่ <strong>2×3</strong> · ซิกิล/เกราะเทพมีรูกลาง <strong>3×3 Hollow-O (8c)</strong> · แกนพลังสุดยอด <strong>3×3 Solid (9c)</strong></p>
+          </div>
+        </div>
+      </details>
+
+      <!-- Live Shape Distribution Pill Bar -->
+      <div class="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap pb-1" id="shape-pill-bar"></div>
+
+      <!-- Filter Bar -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 sm:p-4 space-y-3">
+        <div class="flex flex-col sm:flex-row gap-2.5">
+          <input
+            id="search-input"
+            type="search"
+            placeholder="Search name, shape (3x3, Hollow, Cross, Z-Shape, U-Shape), status, tag..."
+            class="flex-1 min-w-0 px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] text-sm placeholder:text-[var(--placeholder)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+          />
+          <button
+            id="reset-filters"
+            class="px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--content)] hover:bg-[var(--secondary)] text-xs font-semibold whitespace-nowrap"
+          >
+            Reset Filters
+          </button>
+        </div>
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
+          <label class="space-y-1 min-w-0">
+            <span class="text-[var(--muted-foreground)] font-medium">Shape Family</span>
+            <select id="filter-shape" class="w-full px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] text-xs">
+              <option value="All">All Shapes</option>
+              <option value="1x1">1×1</option>
+              <option value="1x2">1×2 / 2×1</option>
+              <option value="1x34">1×3 / 1×4</option>
+              <option value="O">O (2×2)</option>
+              <option value="LJ">L / J / L-Large</option>
+              <option value="T">T / T-Large</option>
+              <option value="ZS">Z / S</option>
+              <option value="UC">U / Cross (+)</option>
+              <option value="2x3">2×3</option>
+              <option value="3x3">3×3 (Hollow / Solid)</option>
+            </select>
+          </label>
+          <label class="space-y-1 min-w-0">
+            <span class="text-[var(--muted-foreground)] font-medium">Tier</span>
+            <select id="filter-tier" class="w-full px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] text-xs">
+              <option value="All">All Tiers</option>
+              <option value="Base">Base (Shop)</option>
+              <option value="Tier 1">Tier 1 (Merged)</option>
+              <option value="Tier 2">Tier 2 (Finisher)</option>
+            </select>
+          </label>
+          <label class="space-y-1 min-w-0">
+            <span class="text-[var(--muted-foreground)] font-medium">Role</span>
+            <select id="filter-role" class="w-full px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] text-xs">
+              <option value="All">All Roles</option>
+              <option value="Weapon">Weapon</option>
+              <option value="Spell">Spell</option>
+              <option value="Armor">Armor / Shield</option>
+              <option value="Accessory">Accessory</option>
+              <option value="Potion">Potion / Flask</option>
+            </select>
+          </label>
+          <label class="space-y-1 min-w-0">
+            <span class="text-[var(--muted-foreground)] font-medium">Rarity</span>
+            <select id="filter-rarity" class="w-full px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] text-xs">
+              <option value="All">All Rarities</option>
+              <option value="Common">Common</option>
+              <option value="Uncommon">Uncommon</option>
+              <option value="Rare">Rare</option>
+              <option value="Epic">Epic</option>
+              <option value="Legendary">Legendary</option>
+            </select>
+          </label>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[var(--border)] text-xs text-[var(--muted-foreground)]">
+          <span id="catalog-count" class="font-medium text-[var(--foreground)]">—</span>
+          <span>Click any card to inspect inner sockets, exact footprint &amp; merge chain</span>
+        </div>
+      </div>
+
+      <div id="catalog-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+    </section>
+
+    <!-- TAB 2: MERGE TREES -->
+    <section id="tab-trees" class="hidden space-y-4">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted-foreground)]">
+        <span id="trees-summary">—</span>
+        <span class="font-medium text-[var(--foreground)]">No diagonal merge • Deferred post-battle</span>
+      </div>
+      <div id="trees-container" class="space-y-4"></div>
+    </section>
+
+    <!-- TAB 3: MERGE LAB & SAMPLE BUILDS -->
+    <section id="tab-lab" class="hidden space-y-5">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-4">
+        <div class="space-y-1">
+          <h2 class="text-base sm:text-lg font-bold">Interactive 2-Slot Merge Lab</h2>
+          <p class="text-xs text-[var(--muted-foreground)]">เลือกไอเทม A ระบบจะกรองช่อง B ให้เลือกเฉพาะคู่ที่ผสมได้ หรือปิดตัวกรองเพื่อทดลองผสมอิสระข้าม 96 ไอเทม</p>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 items-stretch">
+          <div class="rounded-lg border border-[var(--border)] bg-[var(--content)] p-3 space-y-2">
+            <label for="lab-a" class="block text-xs font-semibold text-[var(--muted-foreground)]">Ingredient A</label>
+            <select id="lab-a" class="w-full px-2.5 py-2 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] text-xs"></select>
+            <div id="lab-a-preview" class="pt-1"></div>
+          </div>
+          <div class="rounded-lg border border-[var(--border)] bg-[var(--content)] p-3 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <label for="lab-b" class="block text-xs font-semibold text-[var(--muted-foreground)]">Ingredient B</label>
+              <label class="inline-flex items-center gap-1.5 text-xs text-[var(--muted-foreground)] cursor-pointer">
+                <input id="lab-only-valid" type="checkbox" checked class="accent-[var(--primary)]" />
+                Valid partners only
+              </label>
+            </div>
+            <select id="lab-b" class="w-full px-2.5 py-2 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] text-xs"></select>
+            <div id="lab-b-preview" class="pt-1"></div>
+          </div>
+          <div id="lab-result" class="rounded-lg border border-[var(--border)] bg-[var(--content)] p-3 flex flex-col justify-center"></div>
+        </div>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold">Round-12 Sample Winning Builds</h2>
+          <p class="text-xs text-[var(--muted-foreground)]">คำนวณจำนวนช่อง (Cells) จากรูปทรงจริงอัตโนมัติ — เทียบกับกระเป๋า Base (24) / Rare (36) / Legendary (48)</p>
+        </div>
+        <div id="builds-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- Detail Modal -->
+  <div id="item-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/60 backdrop-blur-[2px]">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-4 sm:p-6 space-y-4 shadow-2xl">
+      <div class="flex items-start justify-between gap-3">
+        <div id="modal-header" class="min-w-0 space-y-1"></div>
+        <button id="modal-close" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--content)] hover:bg-[var(--secondary)] text-xs font-semibold shrink-0">
+          Close
+        </button>
+      </div>
+      <div id="modal-body" class="space-y-4"></div>
+    </div>
+  </div>
+
+  <script>
+    const RARITY_COLOR = {
+      Common: '#94a3b8',
+      Uncommon: '#22c55e',
+      Rare: '#38bdf8',
+      Epic: '#c026d3',
+      Legendary: '#f59e0b',
+    };
+
+    const SOCKET_COLOR = {
+      BuffTarget: '#f59e0b',
+      BuffSelf: '#38bdf8',
+      ListenHit: '#f43f5e',
+      ActivateTarget: '#a855f7',
+    };
+
+    const CLASS_COLOR = {
+      Universal: '#94a3b8',
+      Warrior: '#38bdf8',
+      Ranger: '#22c55e',
+      Wizard: '#a855f7',
+    };
+
+    const SHAPE_FAMILIES = [
+      { key: 'All', label: 'All Shapes' },
+      { key: '1x1', label: '1×1' },
+      { key: '1x2', label: '1×2 / 2×1' },
+      { key: '1x34', label: '1×3 / 1×4' },
+      { key: 'O', label: 'O (2×2)' },
+      { key: 'LJ', label: 'L / J' },
+      { key: 'T', label: 'T / T-Lg' },
+      { key: 'ZS', label: 'Z / S' },
+      { key: 'UC', label: 'U / Cross' },
+      { key: '2x3', label: '2×3' },
+      { key: '3x3', label: '3×3' },
+    ];
+
+    function shapeFamilyOf(s) {
+      if (s === '1x1') return '1x1';
+      if (s === '1x2' || s === '2x1') return '1x2';
+      if (s === '1x3' || s === '1x4') return '1x34';
+      if (s === 'O (2x2)') return 'O';
+      if (s === 'L-Mini' || s === 'L-Shape' || s === 'J-Shape' || s === 'L-Large') return 'LJ';
+      if (s === 'T-Shape' || s === 'T-Large') return 'T';
+      if (s === 'Z-Shape' || s === 'S-Shape') return 'ZS';
+      if (s === 'U-Shape' || s === 'Cross (+)') return 'UC';
+      if (s === '2x3') return '2x3';
+      return '3x3';
+    }
+
+    const ITEMS = [
+      // ================= UNIVERSAL BASE (9) =================
+      {
+        id: 'iron_whetstone', name: 'Runic Whetstone', cls: 'Universal', tier: 'Base', rarity: 'Common', price: 2,
+        role: 'Accessory', mode: 'TriggeredOnly', cd: '—', acc: '—', dmg: '—', blk: '—', heal: '—',
+        status: 'None', flags: [], tags: ['Accessory'],
+        desc: 'Core forging catalyst. Buffs adjacent top/bottom Weapons with +20% DMG.',
+        archetype: 'Signet & Forge', shape: '1x1', cells: [[0,0]],
+        sockets: [
+          { c: 0, r: -1, role: 'BuffTarget', label: 'Weapon +20% DMG' },
+          { c: 0, r: 1, role: 'BuffTarget', label: 'Weapon +20% DMG' },
+        ]
+      },
+      {
+        id: 'thorn_fang', name: 'Briar Fang', cls: 'Universal', tier: 'Base', rarity: 'Common', price: 2,
+        role: 'Accessory', mode: 'StartOfBattle', cd: '—', acc: '—', dmg: '—', blk: '—', heal: '—',
+        status: 'Self Spike 2', flags: [], tags: ['Accessory', 'Spike'],
+        desc: 'Grants 2 Spike at battle start and boosts top Weapon/Shield DMG by +10%.',
+        archetype: 'Spiral Spike', shape: '1x1', cells: [[0,0]],
+        sockets: [{ c: 0, r: -1, role: 'BuffTarget', label: 'Weapon/Shield +10% DMG' }]
+      },
+      {
+        id: 'red_flask', name: 'Crimson Flask', cls: 'Universal', tier: 'Base', rarity: 'Common', price: 2,
+        role: 'Potion', mode: 'Cooldown', cd: '3.0s', acc: '100%', dmg: '—', blk: '—', heal: '8% HP',
+        status: 'Cleanse Bleed Cap', flags: [], tags: ['Potion', 'Accessory'],
+        desc: 'Restores 8% MaxHP every 3.0s and cleanses locked [Bleed] HP Cap.',
+        archetype: 'Alchemy', shape: '1x1', cells: [[0,0]], sockets: []
+      },
+      {
+        id: 'quilted_jerkin', name: 'Padded Jerkin', cls: 'Universal', tier: 'Base', rarity: 'Common', price: 3,
+        role: 'Armor', mode: 'StartOfBattle', cd: '—', acc: '—', dmg: '—', blk: '1.8× ATK', heal: '—',
+        status: 'None', flags: [], tags: ['Armor'],
+        desc: 'Sturdy O (2×2) starter armor. Flanking Armor pieces boost Block by +10%.',
+        archetype: 'Bastion', shape: 'O (2x2)', cells: [[0,0],[1,0],[0,1],[1,1]],
+        sockets: [
+          { c: -1, r: 0, role: 'BuffSelf', label: 'Armor +10% Block' },
+          { c: 2, r: 0, role: 'BuffSelf', label: 'Armor +10% Block' },
+        ]
+      },
+      {
+        id: 'quick_crystal', name: 'Quicksilver Shard', cls: 'Universal', tier: 'Base', rarity: 'Uncommon', price: 3,
+        role: 'Accessory', mode: 'StartOfBattle', cd: '—', acc: '—', dmg: '—', blk: '—', heal: '—',
+        status: 'Self Swift 3', flags: [], tags: ['Gem', 'Accessory'],
+        desc: 'Starts combat with 3 Swift. Grants +12% Haste to all 4 adjacent Weapons.',
+        archetype: 'Signet & Forge', shape: '1x1', cells: [[0,0]],
+        sockets: [
+          { c: 0, r: -1, role: 'BuffTarget', label: 'Weapon +12% Haste' },
+          { c: 1, r: 0, role: 'BuffTarget', label: 'Weapon +12% Haste' },
+          { c: 0, r: 1, role: 'BuffTarget', label: 'Weapon +12% Haste' },
+          { c: -1, r: 0, role: 'BuffTarget', label: 'Weapon +12% Haste' },
+        ]
+      },
+      {
+        id: 'focus_band', name: 'Hawk-Eye Band', cls: 'Universal', tier: 'Base', rarity: 'Uncommon', price: 3,
+        role: 'Accessory', mode: 'StartOfBattle', cd: '—', acc: '—', dmg: '—', blk: '—', heal: '—',
+        status: 'Self Focus 3', flags: [], tags: ['Ring', 'Accessory'],
+        desc: 'Grants 3 Focus for accuracy/crit scaling and +10% Crit to left/right Weapons.',
+        archetype: 'Runic Blade', shape: '1x1', cells: [[0,0]],
+        sockets: [
+          { c: -1, r: 0, role: 'BuffTarget', label: 'Weapon +10% Crit' },
+          { c: 1, r: 0, role: 'BuffTarget', label: 'Weapon +10% Crit' },
+        ]
+      },
+      {
+        id: 'ember_cinder', name: 'Ember Cinder', cls: 'Universal', tier: 'Base', rarity: 'Uncommon', price: 3,
+        role: 'Accessory', mode: 'StartOfBattle', cd: '—', acc: '—', dmg: '—', blk: '—', heal: '—',
+        status: 'Enemy Burn 3', flags: [], tags: ['Fire', 'Accessory'],
+        desc: 'Applies 3 Burn stacks at start of battle and empowers top Weapon (+12% DMG).',
+        archetype: 'Blood & Bruiser', shape: '1x1', cells: [[0,0]],
+        sockets: [{ c: 0, r: -1, role: 'BuffTarget', label: 'Weapon +12% DMG' }]
+      },
+      {
+        id: 'mithril_bar', name: 'Starsteel Ingot', cls: 'Universal', tier: 'Base', rarity: 'Rare', price: 4,
+        role: 'Accessory', mode: 'TriggeredOnly', cd: '—', acc: '—', dmg: '—', blk: '—', heal: '—',
+        status: 'None', flags: [], tags: ['Ore', 'Accessory'],
+        desc: 'High-tier forging ingot. Empowers all 4 adjacent Weapons/Armor (+15% DMG/Block).',
+        archetype: 'Signet & Forge', shape: '1x1', cells: [[0,0]],
+        sockets: [
+          { c: 0, r: -1, role: 'BuffTarget', label: 'Wpn/Armor +15%' },
+          { c: 1, r: 0, role: 'BuffTarget', label: 'Wpn/Armor +15%' },
+          { c: 0, r: 1, role: 'BuffTarget', label: 'Wpn/Armor +15%' },
+          { c: -1, r: 0, role: 'BuffTarget', label: 'Wpn/Armor +15%' },
+        ]
+      },
+      {
+        id: 'runic_anvil', name: 'Runic Anvil', cls: 'Universal', tier: 'Base', rarity: 'Rare', price: 4,
+        role: 'Accessory', mode: 'TriggeredOnly', cd: '—', acc: '—', dmg: '—', blk: '—', heal: '—',
+        status: 'None', flags: [], tags: ['Forge', 'Accessory'],
+        desc: 'T-shaped forging bench. Empowers all 3 top adjacent Weapons/Armor (+18% DMG/Block).',
+        archetype: 'Signet & Forge', shape: 'T-Shape', cells: [[0,0],[1,0],[2,0],[1,1]],
+        sockets: [
+          { c: 0, r: -1, role: 'BuffTarget', label: 'Wpn/Armor +18%' },
+          { c: 1, r: -1, role: 'BuffTarget', label: 'Wpn/Armor +18%' },
+          { c: 2, r: -1, role: 'BuffTarget', label: 'Wpn/Armor +18%' },
+        ]
+      },
+
+      // ================= UNIVERSAL MERGED (10) =================
+      {
+        id: 'vitality_elixir', name: 'Elixir of Vitality', cls: 'Universal', tier: 'Tier 1', rarity: 'Uncommon', price: 4,
+        role: 'Potion', mode: 'Cooldown', cd: '2.5s', acc: '100%', dmg: '—', blk: '—', heal: '14% HP',
+        status: 'Self Regen 3 + Cleanse', flags: [], tags: ['Potion', 'Accessory'],
+        desc: 'Upgraded healing flask that strips [Bleed] HP cap and stacks Regen.',
+        archetype: 'Alchemy', shape: '1x1', cells: [[0,0]], sockets: []
+      },
+      {
+        id: 'purify_locket', name: 'Purifying Locket', cls: 'Universal', tier: 'Tier 2', rarity: 'Rare', price: 6,
+        role: 'Potion', mode: 'Cooldown', cd: '2.2s', acc: '100%', dmg: '—', blk: '—', heal: '10% HP',
+        status: 'Self Regen 4 • Swift 2', flags: [], tags: ['Potion', 'Accessory'],
+        desc: '1×2 pendant cleanse relic — keeps anti-heal and Bleed builds in check.',
+        archetype: 'Alchemy', shape: '1x2', cells: [[0,0],[0,1]], sockets: []
+      },
+      {
+        id: 'garnet_signet', name: 'Garnet Signet', cls: 'Universal', tier: 'Tier 1', rarity: 'Rare', price: 5,
+        role: 'Accessory', mode: 'StartOfBattle', cd: '—', acc: '—', dmg: '—', blk: '—', heal: '—',
+        status: 'Self Focus 4', flags: [], tags: ['Ring', 'Accessory'],
+        desc: 'Signature Wiki crit ring. Buffs 4 adjacent Weapons with +15% DMG and +12% Crit.',
+        archetype: 'Signet & Forge', shape: '1x1', cells: [[0,0]],
+        sockets: [
+          { c: 0, r: -1, role: 'BuffTarget', label: 'Wpn +15% DMG / +12% Crit' },
+          { c: 1, r: 0, role: 'BuffTarget', label: 'Wpn +15% DMG / +12% Crit' },
+          { c: 0, r: 1, role: 'BuffTarget', label: 'Wpn +15% DMG / +12% Crit' },
+          { c: -1, r: 0, role: 'BuffTarget', label: 'Wpn +15% DMG / +12% Crit' },
+        ]
+      },
+      {
+        id: 'chrono_prism', name: 'Chrono Prism', cls: 'Universal', tier: 'Tier 1', rarity: 'Epic', price: 7,
+        role: 'Accessory', mode: 'StartOfBattle', cd: '—', acc: '—', dmg: '—', blk: '—', heal: '—',
+        status: 'Self Swift 6', flags: [], tags: ['Gem', 'Accessory'],
+        desc: 'Z-shaped time crystal! Curves around weapons granting +22% Haste in its pockets.',
+        archetype: 'Signet & Forge', shape: 'Z-Shape', cells: [[0,0],[1,0],[1,1],[2,1]],
+        sockets: [
+          { c: 2, r: 0, role: 'BuffTarget', label: 'Wpn/Shield +22% Haste' },
+          { c: 0, r: 1, role: 'BuffTarget', label: 'Wpn/Shield +22% Haste' },
+        ]
+      },
+      {
+        id: 'blood_chalice', name: 'Sanguine Chalice', cls: 'Universal', tier: 'Tier 1', rarity: 'Rare', price: 5,
+        role: 'Accessory', mode: 'StartOfBattle', cd: '—', acc: '—', dmg: '—', blk: '—', heal: '—',
+        status: 'Self Vamp 3 • Spike 2', flags: [], tags: ['Potion', 'Accessory'],
+        desc: 'Catalyst for Bloodforge Finishers. Grants Vamp & Spike and boosts top Weapon +12% DMG.',
+        archetype: 'Alchemy', shape: '1x1', cells: [[0,0]],
+        sockets: [{ c: 0, r: -1, role: 'BuffTarget', label: 'Weapon +12% DMG' }]
+      },
+      {
+        id: 'sunfire_core', name: 'Sunfire Core', cls: 'Universal', tier: 'Tier 1', rarity: 'Epic', price: 7,
+        role: 'Accessory', mode: 'StartOfBattle', cd: '—', acc: '—', dmg: '—', blk: '—', heal: '—',
+        status: 'Enemy Burn 6', flags: [], tags: ['Fire', 'Gem', 'Accessory'],
+        desc: 'Glowing 2×2 furnace core! Ignites enemy with 6 Burn and buffs flanking Weapons (+18% DMG).',
+        archetype: 'Alchemy', shape: 'O (2x2)', cells: [[0,0],[1,0],[0,1],[1,1]],
+        sockets: [
+          { c: -1, r: 0, role: 'BuffTarget', label: 'Weapon +18% DMG' },
+          { c: 2, r: 0, role: 'BuffTarget', label: 'Weapon +18% DMG' },
+          { c: 0, r: -1, role: 'BuffTarget', label: 'Weapon +18% DMG' },
+          { c: 1, r: 2, role: 'BuffTarget', label: 'Weapon +18% DMG' },
+        ]
+      },
+      {
+        id: 'starforged_plate', name: 'Starforged Brigandine', cls: 'Universal', tier: 'Tier 1', rarity: 'Epic', price: 8,
+        role: 'Armor', mode: 'StartOfBattle', cd: '—', acc: '—', dmg: '—', blk: '3.0× ATK', heal: '—',
+        status: 'Self Regen 3', flags: [], tags: ['Armor'],
+        desc: 'Tall 2×3 forged armor granting huge opening barrier + Regen and boosting flanking Weapons.',
+        archetype: 'Bastion', shape: '2x3', cells: [[0,0],[1,0],[0,1],[1,1],[0,2],[1,2]],
+        sockets: [
+          { c: -1, r: 1, role: 'BuffTarget', label: 'Weapon +18% DMG' },
+          { c: 2, r: 1, role: 'BuffTarget', label: 'Weapon +18% DMG' },
+        ]
+      },
+      {
+        id: 'sovereign_seal', name: 'Sovereign Signet', cls: 'Universal', tier: 'Tier 2', rarity: 'Legendary', price: 10,
+        role: 'Accessory', mode: 'StartOfBattle', cd: '—', acc: '—', dmg: '—', blk: '—', heal: '—',
+        status: 'Self Focus 6 • Swift 4', flags: [], tags: ['Ring', 'Accessory'],
+        desc: 'Cross (+) capstone signet! 4 inner corner pockets turn adjacent Weapons into crit monsters.',
+        archetype: 'Signet & Forge', shape: 'Cross (+)', cells: [[1,0],[0,1],[1,1],[2,1],[1,2]],
+        sockets: [
+          { c: 0, r: 0, role: 'BuffTarget', label: 'Wpn +25% DMG/+18% Crit/+15% Haste' },
+          { c: 2, r: 0, role: 'BuffTarget', label: 'Wpn +25% DMG/+18% Crit/+15% Haste' },
+          { c: 0, r: 2, role: 'BuffTarget', label: 'Wpn +25% DMG/+18% Crit/+15% Haste' },
+          { c: 2, r: 2, role: 'BuffTarget', label: 'Wpn +25% DMG/+18% Crit/+15% Haste' },
+        ]
+      },
+      {
+        id: 'arcane_ring_frame', name: 'Halo of Convergence', cls: 'Universal', tier: 'Tier 2', rarity: 'Legendary', price: 11,
+        role: 'Accessory', mode: 'TriggeredOnly', cd: '—', acc: '—', dmg: '—', blk: '—', heal: '—',
+        status: 'Center Socket Amplifier', flags: [], tags: ['Ring', 'Gem', 'Accessory'],
+        desc: '3×3 Hollow-O frame! Place ONE 1×1 weapon/spell inside its hollow center for +60% Haste, +40% DMG & +30% Crit!',
+        archetype: 'Signet & Forge', shape: '3x3 Hollow-O', cells: [[0,0],[1,0],[2,0],[0,1],[2,1],[0,2],[1,2],[2,2]],
+        sockets: [
+          { c: 1, r: 1, role: 'BuffTarget', label: 'CENTER: +60% Haste / +40% DMG / +30% Crit' },
+        ]
+      },
+      {
+        id: 'citadel_heart', name: 'Heart of the Citadel', cls: 'Universal', tier: 'Tier 2', rarity: 'Legendary', price: 12,
+        role: 'Armor', mode: 'StartOfBattle', cd: '—', acc: '—', dmg: '—', blk: '5.5× ATK', heal: '—',
+        status: 'Self Regen 5 • Spike 4', flags: [], tags: ['Armor', 'Forge'],
+        desc: 'Monolithic 3×3 Solid fortress core (9 cells). Virtually unbreakable opening barrier.',
+        archetype: 'Bastion', shape: '3x3 Solid', cells: [[0,0],[1,0],[2,0],[0,1],[1,1],[2,1],[0,2],[1,2],[2,2]],
+        sockets: []
+      },
+
+      // ================= WARRIOR BASE (9) =================
+      {
+        id: 'training_blade', name: "Recruit's Shortsword", cls: 'Warrior', tier: 'Base', rarity: 'Common', price: 3,
+        role: 'Weapon', mode: 'Cooldown', cd: '1.8s', acc: '90%', dmg: '100%', blk: '—', heal: '—',
+        status: 'None', flags: [], tags: ['Weapon', 'Sword'],
+        desc: 'Reliable starter sword. Forges into Tempered Longsword or Twinblade Duelist.',
+        archetype: 'Runic Blade', shape: '1x2', cells: [[0,0],[0,1]], sockets: []
+      },
+      {
+        id: 'oak_buckler', name: 'Ironbound Buckler', cls: 'Warrior', tier: 'Base', rarity: 'Common', price: 3,
+        role: 'Armor', mode: 'Cooldown', cd: '2.4s', acc: '100%', dmg: '—', blk: '1.2× ATK', heal: '—',
+        status: 'None', flags: [], tags: ['Armor', 'Shield'],
+        desc: 'Compact 1×1 shield that speeds up when placed left of any Weapon (+15% Haste).',
+        archetype: 'Bastion', shape: '1x1', cells: [[0,0]],
+        sockets: [{ c: 1, r: 0, role: 'BuffSelf', label: 'Weapon +15% Haste' }]
+      },
+      {
+        id: 'heavy_club', name: 'Knotwood Club', cls: 'Warrior', tier: 'Base', rarity: 'Common', price: 3,
+        role: 'Weapon', mode: 'Cooldown', cd: '1.9s', acc: '82%', dmg: '115%', blk: '—', heal: '—',
+        status: 'None', flags: [], tags: ['Weapon', 'Blunt'],
+        desc: 'Hard-hitting blunt weapon. Pairs with Briar Fang or Runic Anvil.',
+        archetype: 'Blood & Bruiser', shape: '1x2', cells: [[0,0],[0,1]], sockets: []
+      },
+      {
+        id: 'soldier_spear', name: 'Vanguard Spear', cls: 'Warrior', tier: 'Base', rarity: 'Uncommon', price: 4,
+        role: 'Weapon', mode: 'Cooldown', cd: '1.9s', acc: '88%', dmg: '125%', blk: '—', heal: '—',
+        status: 'Self Spike 1', flags: [], tags: ['Weapon', 'Spear'],
+        desc: 'Long 1×3 spear that stacks Spike on hit. Accessories left/right add +12% Haste.',
+        archetype: 'Spiral Spike', shape: '1x3', cells: [[0,0],[0,1],[0,2]],
+        sockets: [
+          { c: -1, r: 1, role: 'BuffSelf', label: 'Accessory +12% Haste' },
+          { c: 1, r: 1, role: 'BuffSelf', label: 'Accessory +12% Haste' },
+        ]
+      },
+      {
+        id: 'iron_dagger', name: 'Dirk of Strikes', cls: 'Warrior', tier: 'Base', rarity: 'Uncommon', price: 3,
+        role: 'Weapon', mode: 'Cooldown', cd: '1.2s', acc: '95%', dmg: '70%', blk: '—', heal: '—',
+        status: 'Enemy Bleed 1', flags: [], tags: ['Weapon', 'Dagger'],
+        desc: 'Ultra-fast 1×1 finisher blade applying [Bleed] to lock enemy healing.',
+        archetype: 'Blood & Bruiser', shape: '1x1', cells: [[0,0]], sockets: []
+      },
+      {
+        id: 'tower_pavise', name: 'Siege Pavise', cls: 'Warrior', tier: 'Base', rarity: 'Uncommon', price: 4,
+        role: 'Armor', mode: 'Cooldown', cd: '3.0s', acc: '100%', dmg: '—', blk: '2.8× ATK', heal: '—',
+        status: 'None', flags: [], tags: ['Armor', 'Shield'],
+        desc: 'Heavy 2×3 wall shield offering big early-game Block density.',
+        archetype: 'Bastion', shape: '2x3', cells: [[0,0],[1,0],[0,1],[1,1],[0,2],[1,2]], sockets: []
+      },
+      {
+        id: 'war_cleaver', name: 'Cleaver Axe', cls: 'Warrior', tier: 'Base', rarity: 'Rare', price: 5,
+        role: 'Weapon', mode: 'Cooldown', cd: '2.7s', acc: '85%', dmg: '175%', blk: '—', heal: '—',
+        status: 'None', flags: [], tags: ['Weapon', 'Axe'],
+        desc: 'Wide T-shaped heavy axe. Two under-wing Accessory sockets grant +20% DMG each.',
+        archetype: 'Blood & Bruiser', shape: 'T-Shape', cells: [[0,0],[1,0],[2,0],[1,1]],
+        sockets: [
+          { c: 0, r: 1, role: 'BuffSelf', label: 'Accessory +20% DMG' },
+          { c: 2, r: 1, role: 'BuffSelf', label: 'Accessory +20% DMG' },
+        ]
+      },
+      {
+        id: 'spiked_hauberk', name: 'Briar Mail', cls: 'Warrior', tier: 'Base', rarity: 'Rare', price: 5,
+        role: 'Armor', mode: 'StartOfBattle', cd: '—', acc: '—', dmg: '—', blk: '2.0× ATK', heal: '—',
+        status: 'ListenHit → Spike 2', flags: [], tags: ['Armor', 'Spike'],
+        desc: 'Reactive O (2×2) armor. Adjacent Armor/Shield slots trigger +2 Spike when struck.',
+        archetype: 'Spiral Spike', shape: 'O (2x2)', cells: [[0,0],[1,0],[0,1],[1,1]],
+        sockets: [
+          { c: -1, r: 0, role: 'ListenHit', label: 'Armor/Shield → Spike 2' },
+          { c: 2, r: 0, role: 'ListenHit', label: 'Armor/Shield → Spike 2' },
+          { c: 0, r: -1, role: 'ListenHit', label: 'Armor/Shield → Spike 2' },
+          { c: 0, r: 2, role: 'ListenHit', label: 'Armor/Shield → Spike 2' },
+        ]
+      },
+      {
+        id: 'bastion_shield', name: 'Kite Bastion', cls: 'Warrior', tier: 'Base', rarity: 'Rare', price: 5,
+        role: 'Armor', mode: 'Cooldown', cd: '2.8s', acc: '100%', dmg: '—', blk: '2.3× ATK', heal: '—',
+        status: 'None', flags: [], tags: ['Armor', 'Shield'],
+        desc: 'Wiki-style offensive shield! Generates massive Block and boosts left Weapon +15% DMG.',
+        archetype: 'Bastion', shape: 'O (2x2)', cells: [[0,0],[1,0],[0,1],[1,1]],
+        sockets: [{ c: -1, r: 0, role: 'BuffTarget', label: 'Weapon +15% DMG' }]
+      },
+
+      // ================= WARRIOR MERGED (17) =================
+      {
+        id: 'tempered_longsword', name: 'Tempered Longsword', cls: 'Warrior', tier: 'Tier 1', rarity: 'Uncommon', price: 5,
+        role: 'Weapon', mode: 'Cooldown', cd: '1.6s', acc: '92%', dmg: '145%', blk: '—', heal: '—',
+        status: 'None', flags: [], tags: ['Weapon', 'Sword'],
+        desc: 'Core 1×3 mid-game blade. Gains +10% Crit from adjacent left/right Accessories.',
+        archetype: 'Runic Blade', shape: '1x3', cells: [[0,0],[0,1],[0,2]],
+        sockets: [
+          { c: -1, r: 1, role: 'BuffSelf', label: 'Accessory +10% Crit' },
+          { c: 1, r: 1, role: 'BuffSelf', label: 'Accessory +10% Crit' },
+        ]
+      },
+      {
+        id: 'twin_duelist', name: 'Twinblade Duelist', cls: 'Warrior', tier: 'Tier 1', rarity: 'Rare', price: 6,
+        role: 'Weapon', mode: 'Cooldown', cd: '1.3s', acc: '94%', dmg: '135%', blk: '—', heal: '—',
+        status: 'Self Swift 2', flags: [], tags: ['Weapon', 'Sword'],
+        desc: 'Z-shaped twinblade! Fits diagonally around gems to stack Swift every swing.',
+        archetype: 'Runic Blade', shape: 'Z-Shape', cells: [[0,0],[1,0],[1,1],[2,1]],
+        sockets: [{ c: 2, r: 0, role: 'BuffSelf', label: 'Accessory +12% Haste' }]
+      },
+      {
+        id: 'spiked_maul', name: 'Spiked Maul', cls: 'Warrior', tier: 'Tier 1', rarity: 'Rare', price: 5,
+        role: 'Weapon', mode: 'Cooldown', cd: '1.8s', acc: '86%', dmg: '150%', blk: '—', heal: '—',
+        status: 'Self Spike 2', flags: [], tags: ['Weapon', 'Blunt', 'Spike'],
+        desc: 'L-shaped spiked hammer stacking defensive Spike onto your hero.',
+        archetype: 'Blood & Bruiser', shape: 'L-Shape', cells: [[0,0],[0,1],[0,2],[1,2]], sockets: []
+      },
+      {
+        id: 'barbed_pike', name: 'Barbed Halberd', cls: 'Warrior', tier: 'Tier 1', rarity: 'Rare', price: 6,
+        role: 'Weapon', mode: 'Cooldown', cd: '1.7s', acc: '90%', dmg: '160%', blk: '—', heal: '—',
+        status: 'Self Spike 3', flags: [], tags: ['Weapon', 'Spear', 'Spike'],
+        desc: 'J-shaped halberd stepping stone to Spiral Lance.',
+        archetype: 'Spiral Spike', shape: 'J-Shape', cells: [[1,0],[1,1],[1,2],[0,2]], sockets: []
+      },
+      {
+        id: 'crimson_dirk', name: 'Bloodletter Dirk', cls: 'Warrior', tier: 'Tier 1', rarity: 'Rare', price: 5,
+        role: 'Weapon', mode: 'Cooldown', cd: '1.05s', acc: '96%', dmg: '95%', blk: '—', heal: '—',
+        status: 'Enemy Bleed 2 • Burn 2', flags: [], tags: ['Weapon', 'Dagger', 'Fire'],
+        desc: 'Lightning-fast 1×1 DoT blade that locks HP cap and builds Burn quickly.',
+        archetype: 'Blood & Bruiser', shape: '1x1', cells: [[0,0]], sockets: []
+      },
+      {
+        id: 'spiked_targe', name: 'Spiked Targe', cls: 'Warrior', tier: 'Tier 1', rarity: 'Uncommon', price: 5,
+        role: 'Armor', mode: 'Cooldown', cd: '2.2s', acc: '100%', dmg: '—', blk: '1.6× ATK', heal: '—',
+        status: 'Self Spike 2', flags: [], tags: ['Armor', 'Shield', 'Spike'],
+        desc: 'Compact L-Mini shield generating both Block and Spike every 2.2s.',
+        archetype: 'Bastion', shape: 'L-Mini', cells: [[0,0],[0,1],[1,1]], sockets: []
+      },
+      {
+        id: 'plated_cuirass', name: 'Vanguard Cuirass', cls: 'Warrior', tier: 'Tier 1', rarity: 'Rare', price: 6,
+        role: 'Armor', mode: 'StartOfBattle', cd: '—', acc: '—', dmg: '—', blk: '2.6× ATK', heal: '—',
+        status: 'ListenHit → Spike 2', flags: [], tags: ['Armor'],
+        desc: 'U-shaped chestplate cradling a central ListenHit pocket that triggers +2 Spike!',
+        archetype: 'Bastion', shape: 'U-Shape', cells: [[0,0],[0,1],[1,1],[2,1],[2,0]],
+        sockets: [{ c: 1, r: 0, role: 'ListenHit', label: 'CENTER: Any → Spike 2' }]
+      },
+      {
+        id: 'warlord_banner', name: "Warlord's Banner", cls: 'Warrior', tier: 'Tier 1', rarity: 'Rare', price: 6,
+        role: 'Accessory', mode: 'StartOfBattle', cd: '—', acc: '—', dmg: '—', blk: '—', heal: '—',
+        status: 'Self Focus 4 • Swift 3', flags: [], tags: ['Banner', 'Accessory'],
+        desc: 'T-shaped battle standard rallying all 3 top adjacent Weapons (+18% DMG).',
+        archetype: 'Runic Blade', shape: 'T-Shape', cells: [[0,0],[1,0],[2,0],[1,1]],
+        sockets: [
+          { c: 0, r: -1, role: 'BuffTarget', label: 'Weapon +18% DMG' },
+          { c: 1, r: -1, role: 'BuffTarget', label: 'Weapon +18% DMG' },
+          { c: 2, r: -1, role: 'BuffTarget', label: 'Weapon +18% DMG' },
+        ]
+      },
+      {
+        id: 'blood_cleaver', name: 'Sanguine Reaver', cls: 'Warrior', tier: 'Tier 1', rarity: 'Epic', price: 7,
+        role: 'Weapon', mode: 'Cooldown', cd: '2.4s', acc: '88%', dmg: '215%', blk: '—', heal: '—',
+        status: 'Self Vamp 3 • Enemy Bleed 2', flags: [], tags: ['Weapon', 'Axe'],
+        desc: 'Draining T-shaped bruiser axe that out-sustains long overtime duels.',
+        archetype: 'Blood & Bruiser', shape: 'T-Shape', cells: [[0,0],[1,0],[2,0],[1,1]],
+        sockets: [
+          { c: 0, r: 1, role: 'BuffSelf', label: 'Accessory +20% DMG' },
+          { c: 2, r: 1, role: 'BuffSelf', label: 'Accessory +20% DMG' },
+        ]
+      },
+      {
+        id: 'runic_excalibur', name: 'Runic Excalibur', cls: 'Warrior', tier: 'Tier 2', rarity: 'Legendary', price: 11,
+        role: 'Weapon', mode: 'Cooldown', cd: '1.4s', acc: '100%', dmg: '250%', blk: '—', heal: '—',
+        status: 'Self Focus 4', flags: ['alwaysHits', 'piercing'], tags: ['Weapon', 'Sword'],
+        desc: 'T-Large greatsword! Ignores Dodge/Block with 2 cross-guard Accessory sockets (+15% Crit).',
+        archetype: 'Runic Blade', shape: 'T-Large', cells: [[0,0],[1,0],[2,0],[1,1],[1,2]],
+        sockets: [
+          { c: 0, r: 1, role: 'BuffSelf', label: 'Accessory +15% Crit' },
+          { c: 2, r: 1, role: 'BuffSelf', label: 'Accessory +15% Crit' },
+        ]
+      },
+      {
+        id: 'phantom_rapier', name: 'Phantom Rapier', cls: 'Warrior', tier: 'Tier 2', rarity: 'Epic', price: 9,
+        role: 'Weapon', mode: 'Cooldown', cd: '1.0s', acc: '100%', dmg: '170%', blk: '—', heal: '—',
+        status: 'Self Swift 3 • Focus 2', flags: ['alwaysHits', 'piercing'], tags: ['Weapon', 'Sword'],
+        desc: 'Sleek 1×4 dueling foil! Fastest armor-piercing blade in the Warrior pool (1.0s CD).',
+        archetype: 'Runic Blade', shape: '1x4', cells: [[0,0],[0,1],[0,2],[0,3]], sockets: []
+      },
+      {
+        id: 'molten_warhammer', name: 'Molten Warhammer', cls: 'Warrior', tier: 'Tier 2', rarity: 'Epic', price: 9,
+        role: 'Weapon', mode: 'Cooldown', cd: '2.3s', acc: '88%', dmg: '225%', blk: '—', heal: '—',
+        status: 'Enemy Burn 4 • Stun 1', flags: [], tags: ['Weapon', 'Blunt', 'Fire'],
+        desc: 'Massive T-Large warhammer combining Burn burst with stun interruption.',
+        archetype: 'Blood & Bruiser', shape: 'T-Large', cells: [[0,0],[1,0],[2,0],[1,1],[1,2]], sockets: []
+      },
+      {
+        id: 'spiral_lance', name: 'Spiral Lance', cls: 'Warrior', tier: 'Tier 2', rarity: 'Legendary', price: 11,
+        role: 'Weapon', mode: 'Cooldown', cd: '1.25s', acc: '94%', dmg: '210%', blk: '—', heal: '—',
+        status: 'Self Spike 4', flags: [], tags: ['Weapon', 'Spear', 'Spike'],
+        desc: 'Long 1×4 Wiki S-Weapon! 4 side sockets supercharge rapid Spike generation.',
+        archetype: 'Spiral Spike', shape: '1x4', cells: [[0,0],[0,1],[0,2],[0,3]],
+        sockets: [
+          { c: -1, r: 1, role: 'BuffSelf', label: 'Accessory +15% Haste' },
+          { c: 1, r: 1, role: 'BuffSelf', label: 'Accessory +15% Haste' },
+          { c: -1, r: 2, role: 'BuffSelf', label: 'Accessory +15% Haste' },
+          { c: 1, r: 2, role: 'BuffSelf', label: 'Accessory +15% Haste' },
+        ]
+      },
+      {
+        id: 'aegis_bulwark', name: 'Aegis Bulwark', cls: 'Warrior', tier: 'Tier 2', rarity: 'Legendary', price: 11,
+        role: 'Armor', mode: 'Cooldown', cd: '2.4s', acc: '100%', dmg: '—', blk: '3.4× ATK', heal: '—',
+        status: 'Self Spike 3', flags: [], tags: ['Armor', 'Shield', 'Spike'],
+        desc: 'Towering 2×3 offensive shield: massive Block, Spike, and +22% DMG to flanking Weapons.',
+        archetype: 'Bastion', shape: '2x3', cells: [[0,0],[1,0],[0,1],[1,1],[0,2],[1,2]],
+        sockets: [
+          { c: -1, r: 1, role: 'BuffTarget', label: 'Weapon +22% DMG' },
+          { c: 2, r: 1, role: 'BuffTarget', label: 'Weapon +22% DMG' },
+        ]
+      },
+      {
+        id: 'juggernaut_plate', name: 'Juggernaut Plate', cls: 'Warrior', tier: 'Tier 2', rarity: 'Legendary', price: 11,
+        role: 'Armor', mode: 'StartOfBattle', cd: '—', acc: '—', dmg: '—', blk: '2.8× ATK', heal: '—',
+        status: 'ListenHit → Spike 4', flags: [], tags: ['Armor', 'Spike'],
+        desc: '3×3 Hollow-O reactive armor! Slot a gem/dagger inside center for ListenHit → Spike 4 + 20% Block!',
+        archetype: 'Spiral Spike', shape: '3x3 Hollow-O', cells: [[0,0],[1,0],[2,0],[0,1],[2,1],[0,2],[1,2],[2,2]],
+        sockets: [{ c: 1, r: 1, role: 'ListenHit', label: 'CENTER: Any → Spike 4 (+20% Block)' }]
+      },
+      {
+        id: 'iron_colossus', name: "Titan's Bulwark", cls: 'Warrior', tier: 'Tier 2', rarity: 'Legendary', price: 13,
+        role: 'Armor', mode: 'Cooldown', cd: '2.6s', acc: '100%', dmg: '—', blk: '6.0× ATK', heal: '—',
+        status: 'Self Spike 5', flags: [], tags: ['Armor', 'Shield', 'Spike'],
+        desc: 'Colossal 3×3 Solid fortress shield (9 cells). Highest repeatable Block + Spike in the game.',
+        archetype: 'Bastion', shape: '3x3 Solid', cells: [[0,0],[1,0],[2,0],[0,1],[1,1],[2,1],[0,2],[1,2],[2,2]],
+        sockets: [
+          { c: -1, r: 1, role: 'ListenHit', label: 'Any → Spike 3' },
+          { c: 3, r: 1, role: 'ListenHit', label: 'Any → Spike 3' },
+        ]
+      },
+      {
+        id: 'executioner_axe', name: 'Crimson Executioner', cls: 'Warrior', tier: 'Tier 2', rarity: 'Legendary', price: 12,
+        role: 'Weapon', mode: 'Cooldown', cd: '2.2s', acc: '92%', dmg: '275%', blk: '—', heal: '—',
+        status: 'Self Vamp 4 • Enemy Bleed 3', flags: [], tags: ['Weapon', 'Axe'],
+        desc: 'Massive 2×3 Bloodforge apex axe with cleave DPS, Vamp sustain & anti-heal [Bleed].',
+        archetype: 'Blood & Bruiser', shape: '2x3', cells: [[0,0],[1,0],[0,1],[1,1],[0,2],[1,2]],
+        sockets: [
+          { c: -1, r: 1, role: 'BuffSelf', label: 'Accessory +25% DMG' },
+          { c: 2, r: 1, role: 'BuffSelf', label: 'Accessory +25% DMG' },
+        ]
+      },
+
+      // ================= RANGER BASE (9) =================
+      {
+        id: 'short_bow', name: "Scout's Shortbow", cls: 'Ranger', tier: 'Base', rarity: 'Common', price: 3,
+        role: 'Weapon', mode: 'Cooldown', cd: '1.6s', acc: '90%', dmg: '95%', blk: '—', heal: '—',
+        status: 'None', flags: [], tags: ['Weapon', 'Bow'],
+        desc: 'Compact L-Mini starter bow. Arrow/Quiver on its inner pocket grants +15% Crit.',
+        archetype: 'Gale Bow', shape: 'L-Mini', cells: [[0,0],[0,1],[1,1]],
+        sockets: [{ c: 1, r: 0, role: 'BuffSelf', label: 'Arrow +15% Crit' }]
+      },
+      {
+        id: 'leather_quiver', name: "Fletcher's Quiver", cls: 'Ranger', tier: 'Base', rarity: 'Common', price: 3,
+        role: 'Accessory', mode: 'TriggeredOnly', cd: '—', acc: '—', dmg: '—', blk: '—', heal: '—',
+        status: 'None', flags: [], tags: ['Arrow', 'Accessory'],
+        desc: 'Essential bow support. Grants +25% Haste to adjacent Bow on its left edge.',
+        archetype: 'Gale Bow', shape: '1x2', cells: [[0,0],[0,1]],
+        sockets: [{ c: -1, r: 0, role: 'BuffTarget', label: 'Bow +25% Haste' }]
+      },
+      {
+        id: 'throwing_knife', name: 'Stiletto Knife', cls: 'Ranger', tier: 'Base', rarity: 'Common', price: 2,
+        role: 'Weapon', mode: 'Cooldown', cd: '1.15s', acc: '94%', dmg: '65%', blk: '—', heal: '—',
+        status: 'None', flags: [], tags: ['Weapon', 'Dagger'],
+        desc: 'Ultra-compact 1×1 blade. Duplicate-merges into Z-shaped Twin Kunai.',
+        archetype: 'Viper Poison', shape: '1x1', cells: [[0,0]], sockets: []
+      },
+      {
+        id: 'venom_phial', name: 'Venom Phial', cls: 'Ranger', tier: 'Base', rarity: 'Common', price: 2,
+        role: 'Potion', mode: 'StartOfBattle', cd: '—', acc: '—', dmg: '—', blk: '—', heal: '—',
+        status: 'Enemy Poison 3', flags: [], tags: ['Potion', 'Poison', 'Accessory'],
+        desc: 'Poisons enemy at start of battle and serves as key catalyst for Viper & Quiver merges.',
+        archetype: 'Viper Poison', shape: '1x1', cells: [[0,0]],
+        sockets: [{ c: 0, r: -1, role: 'BuffTarget', label: 'Weapon +10% DMG' }]
+      },
+      {
+        id: 'bear_trap', name: 'Snare Caltrap', cls: 'Ranger', tier: 'Base', rarity: 'Common', price: 3,
+        role: 'Accessory', mode: 'StartOfBattle', cd: '—', acc: '—', dmg: '—', blk: '—', heal: '—',
+        status: 'Enemy Bleed 3 • Freeze 2', flags: [], tags: ['Trap', 'Accessory'],
+        desc: 'U-shaped hunting trap! Cradles a Dagger/Arrow inside its center pocket (+20% DMG).',
+        archetype: 'Viper Poison', shape: 'U-Shape', cells: [[0,0],[0,1],[1,1],[2,1],[2,0]],
+        sockets: [{ c: 1, r: 0, role: 'BuffTarget', label: 'CENTER: Dagger/Arrow +20% DMG' }]
+      },
+      {
+        id: 'hunting_bow', name: 'Recurve Longbow', cls: 'Ranger', tier: 'Base', rarity: 'Uncommon', price: 4,
+        role: 'Weapon', mode: 'Cooldown', cd: '1.8s', acc: '92%', dmg: '130%', blk: '—', heal: '—',
+        status: 'Self Vamp 2', flags: [], tags: ['Weapon', 'Bow'],
+        desc: 'L-shaped Ranger bow with lifesteal. Arrow socket grants +18% Crit.',
+        archetype: 'Gale Bow', shape: 'L-Shape', cells: [[0,0],[0,1],[0,2],[1,2]],
+        sockets: [{ c: 1, r: 0, role: 'BuffSelf', label: 'Arrow +18% Crit' }]
+      },
+      {
+        id: 'frost_arrow', name: 'Rime Arrowhead', cls: 'Ranger', tier: 'Base', rarity: 'Uncommon', price: 3,
+        role: 'Accessory', mode: 'StartOfBattle', cd: '—', acc: '—', dmg: '—', blk: '—', heal: '—',
+        status: 'Enemy Freeze 2', flags: [], tags: ['Arrow', 'Frost', 'Accessory'],
+        desc: 'Slows enemy tempo with Freeze and boosts left Bow (+15% DMG).',
+        archetype: 'Gale Bow', shape: '1x1', cells: [[0,0]],
+        sockets: [{ c: -1, r: 0, role: 'BuffTarget', label: 'Bow +15% DMG' }]
+      },
+      {
+        id: 'ranger_cloak', name: 'Shadowweave Cloak', cls: 'Ranger', tier: 'Base', rarity: 'Rare', price: 5,
+        role: 'Armor', mode: 'StartOfBattle', cd: '—', acc: '—', dmg: '—', blk: '1.4× ATK', heal: '—',
+        status: 'Self Dodge 4 • Agility 2', flags: [], tags: ['Armor', 'Cloak'],
+        desc: 'Evasion O (2×2) mantle. Flanking Accessories add +10% Haste.',
+        archetype: 'Shadow Evasion', shape: 'O (2x2)', cells: [[0,0],[1,0],[0,1],[1,1]],
+        sockets: [
+          { c: -1, r: 0, role: 'BuffSelf', label: 'Accessory +10% Haste' },
+          { c: 2, r: 0, role: 'BuffSelf', label: 'Accessory +10% Haste' },
+        ]
+      },
+      {
+        id: 'hand_crossbow', name: 'Repeater Crossbow', cls: 'Ranger', tier: 'Base', rarity: 'Rare', price: 5,
+        role: 'Weapon', mode: 'Cooldown', cd: '1.35s', acc: '91%', dmg: '115%', blk: '—', heal: '—',
+        status: 'Enemy Bleed 1', flags: [], tags: ['Weapon', 'Bow', 'Crossbow'],
+        desc: 'Compact 2×1 rapid crossbow. Boosted by Arrow placed beneath it (+20% Haste).',
+        archetype: 'Shadow Evasion', shape: '2x1', cells: [[0,0],[1,0]],
+        sockets: [{ c: 0, r: 1, role: 'BuffSelf', label: 'Arrow +20% Haste' }]
+      },
+
+      // ================= RANGER MERGED (16) =================
+      {
+        id: 'twin_kunai', name: 'Twin Kunai', cls: 'Ranger', tier: 'Tier 1', rarity: 'Uncommon', price: 4,
+        role: 'Weapon', mode: 'Cooldown', cd: '1.0s', acc: '95%', dmg: '90%', blk: '—', heal: '—',
+        status: 'Self Swift 2', flags: [], tags: ['Weapon', 'Dagger'],
+        desc: 'Z-shaped rapid dagger pair hitting every 1.0s to stack Swift.',
+        archetype: 'Viper Poison', shape: 'Z-Shape', cells: [[0,0],[1,0],[1,1],[2,1]], sockets: []
+      },
+      {
+        id: 'viper_stiletto', name: 'Viper Stiletto', cls: 'Ranger', tier: 'Tier 1', rarity: 'Rare', price: 5,
+        role: 'Weapon', mode: 'Cooldown', cd: '1.05s', acc: '95%', dmg: '88%', blk: '—', heal: '—',
+        status: 'Enemy Poison 3 • Bleed 1', flags: [], tags: ['Weapon', 'Dagger', 'Poison'],
+        desc: '1×1 dual DoT blade (Poison + Bleed HP cap lock) designed to drop inside U/Hollow-O pockets!',
+        archetype: 'Viper Poison', shape: '1x1', cells: [[0,0]], sockets: []
+      },
+      {
+        id: 'venom_quiver', name: 'Venom Quiver', cls: 'Ranger', tier: 'Tier 1', rarity: 'Rare', price: 5,
+        role: 'Accessory', mode: 'StartOfBattle', cd: '—', acc: '—', dmg: '—', blk: '—', heal: '—',
+        status: 'Enemy Poison 4 • HealReduce 2', flags: [], tags: ['Arrow', 'Poison', 'Accessory'],
+        desc: 'Tall 1×3 quiver crippling enemy sustain and giving left Bow +28% Haste & +15% DMG.',
+        archetype: 'Viper Poison', shape: '1x3', cells: [[0,0],[0,1],[0,2]],
+        sockets: [{ c: -1, r: 1, role: 'BuffTarget', label: 'Bow +28% Haste / +15% DMG' }]
+      },
+      {
+        id: 'blazing_quiver', name: 'Blazing Quiver', cls: 'Ranger', tier: 'Tier 1', rarity: 'Rare', price: 5,
+        role: 'Accessory', mode: 'StartOfBattle', cd: '—', acc: '—', dmg: '—', blk: '—', heal: '—',
+        status: 'Enemy Burn 4', flags: [], tags: ['Arrow', 'Fire', 'Accessory'],
+        desc: 'Tall 1×3 fire quiver boosting adjacent left Bow (+25% Haste / +20% DMG).',
+        archetype: 'Gale Bow', shape: '1x3', cells: [[0,0],[0,1],[0,2]],
+        sockets: [{ c: -1, r: 1, role: 'BuffTarget', label: 'Bow +25% Haste / +20% DMG' }]
+      },
+      {
+        id: 'swift_shortbow', name: 'Windstep Bow', cls: 'Ranger', tier: 'Tier 1', rarity: 'Rare', price: 6,
+        role: 'Weapon', mode: 'Cooldown', cd: '1.25s', acc: '93%', dmg: '125%', blk: '—', heal: '—',
+        status: 'Self Swift 3', flags: [], tags: ['Weapon', 'Bow'],
+        desc: 'L-shaped high-tempo bow fueling rapid Swift ramp-up into Gale Sovereign Bow.',
+        archetype: 'Gale Bow', shape: 'L-Shape', cells: [[0,0],[0,1],[0,2],[1,2]],
+        sockets: [{ c: 1, r: 1, role: 'BuffSelf', label: 'Arrow +20% Crit' }]
+      },
+      {
+        id: 'frost_longbow', name: 'Frostbite Longbow', cls: 'Ranger', tier: 'Tier 1', rarity: 'Epic', price: 7,
+        role: 'Weapon', mode: 'Cooldown', cd: '1.5s', acc: '94%', dmg: '165%', blk: '—', heal: '—',
+        status: 'Enemy Freeze 2 • HealReduce 2', flags: [], tags: ['Weapon', 'Bow', 'Frost'],
+        desc: 'J-shaped control bow mirroring Windstep Bow for clean backpack tessellation!',
+        archetype: 'Gale Bow', shape: 'J-Shape', cells: [[1,0],[1,1],[1,2],[0,2]],
+        sockets: [{ c: 0, r: 0, role: 'BuffSelf', label: 'Arrow +22% Crit' }]
+      },
+      {
+        id: 'snare_arbalest', name: 'Barbed Arbalest', cls: 'Ranger', tier: 'Tier 1', rarity: 'Rare', price: 6,
+        role: 'Weapon', mode: 'Cooldown', cd: '1.3s', acc: '92%', dmg: '150%', blk: '—', heal: '—',
+        status: 'Self Spike 2 • Enemy Bleed 2', flags: [], tags: ['Weapon', 'Bow', 'Crossbow'],
+        desc: 'T-shaped repeater crossbow firing thorny bleeding bolts.',
+        archetype: 'Shadow Evasion', shape: 'T-Shape', cells: [[0,0],[1,0],[2,0],[1,1]],
+        sockets: [{ c: 0, r: 1, role: 'BuffSelf', label: 'Arrow +22% Haste' }]
+      },
+      {
+        id: 'nightshade_mantle', name: 'Nightshade Mantle', cls: 'Ranger', tier: 'Tier 1', rarity: 'Epic', price: 7,
+        role: 'Armor', mode: 'StartOfBattle', cd: '—', acc: '—', dmg: '—', blk: '1.8× ATK', heal: '—',
+        status: 'Self Dodge 5 • Enemy Poison 3', flags: [], tags: ['Armor', 'Cloak', 'Poison'],
+        desc: 'U-shaped stealth cloak with a central ListenHit pocket coating attackers in Poison.',
+        archetype: 'Shadow Evasion', shape: 'U-Shape', cells: [[0,0],[0,1],[1,1],[2,1],[2,0]],
+        sockets: [{ c: 1, r: 0, role: 'ListenHit', label: 'CENTER: Any → Poison 3' }]
+      },
+      {
+        id: 'gale_longbow', name: 'Gale Sovereign Bow', cls: 'Ranger', tier: 'Tier 2', rarity: 'Legendary', price: 11,
+        role: 'Weapon', mode: 'Cooldown', cd: '1.05s', acc: '100%', dmg: '205%', blk: '—', heal: '—',
+        status: 'Self Swift 5 • Focus 4', flags: ['alwaysHits'], tags: ['Weapon', 'Bow'],
+        desc: 'Wide L-Large bow! Two inner Arrow pockets push crit & speed into overdrive.',
+        archetype: 'Gale Bow', shape: 'L-Large', cells: [[0,0],[0,1],[0,2],[1,2],[2,2]],
+        sockets: [
+          { c: 1, r: 0, role: 'BuffSelf', label: 'Arrow +25% Crit' },
+          { c: 1, r: 1, role: 'BuffSelf', label: 'Arrow +25% Crit' },
+        ]
+      },
+      {
+        id: 'plaguefrost_bow', name: 'Plaguefrost Greatbow', cls: 'Ranger', tier: 'Tier 2', rarity: 'Legendary', price: 12,
+        role: 'Weapon', mode: 'Cooldown', cd: '1.35s', acc: '96%', dmg: '235%', blk: '—', heal: '—',
+        status: 'Enemy Freeze 3 • Poison 5 • HealReduce 3', flags: [], tags: ['Weapon', 'Bow', 'Frost', 'Poison'],
+        desc: 'U-shaped greatbow trapping enemies under Freeze + Poison + HealReduce.',
+        archetype: 'Viper Poison', shape: 'U-Shape', cells: [[0,0],[0,1],[1,1],[2,1],[2,0]],
+        sockets: [{ c: 1, r: 0, role: 'BuffSelf', label: 'CENTER: Arrow +30% Crit/Haste' }]
+      },
+      {
+        id: 'solar_arbalest', name: 'Solar Arbalest', cls: 'Ranger', tier: 'Tier 2', rarity: 'Legendary', price: 11,
+        role: 'Weapon', mode: 'Cooldown', cd: '1.15s', acc: '96%', dmg: '215%', blk: '—', heal: '—',
+        status: 'Enemy Burn 5 • Bleed 3', flags: ['piercing'], tags: ['Weapon', 'Bow', 'Crossbow', 'Fire'],
+        desc: 'T-Large siege crossbow firing piercing solar bolts with Burn & Bleed.',
+        archetype: 'Shadow Evasion', shape: 'T-Large', cells: [[0,0],[1,0],[2,0],[1,1],[1,2]],
+        sockets: [
+          { c: 0, r: 1, role: 'BuffSelf', label: 'Arrow +25% Haste' },
+          { c: 2, r: 1, role: 'BuffSelf', label: 'Arrow +25% Haste' },
+        ]
+      },
+      {
+        id: 'cobra_fangs', name: 'Cobra Twin Fangs', cls: 'Ranger', tier: 'Tier 2', rarity: 'Epic', price: 9,
+        role: 'Weapon', mode: 'Cooldown', cd: '0.9s', acc: '97%', dmg: '135%', blk: '—', heal: '—',
+        status: 'Enemy Poison 5 • Bleed 3', flags: [], tags: ['Weapon', 'Dagger', 'Poison'],
+        desc: 'S-shaped dual fangs (0.9s CD — fastest weapon in the game!).',
+        archetype: 'Viper Poison', shape: 'S-Shape', cells: [[1,0],[2,0],[0,1],[1,1]], sockets: []
+      },
+      {
+        id: 'phantom_shroud', name: 'Phantom Shroud', cls: 'Ranger', tier: 'Tier 2', rarity: 'Legendary', price: 11,
+        role: 'Armor', mode: 'StartOfBattle', cd: '—', acc: '—', dmg: '—', blk: '2.2× ATK', heal: '—',
+        status: 'Self Dodge 8 • Agility 5', flags: [], tags: ['Armor', 'Cloak'],
+        desc: 'Tall 2×3 evasion shroud turning dodged swings into reactive Poison & Swift.',
+        archetype: 'Shadow Evasion', shape: '2x3', cells: [[0,0],[1,0],[0,1],[1,1],[0,2],[1,2]],
+        sockets: [
+          { c: -1, r: 1, role: 'ListenHit', label: 'Any → Poison 3' },
+          { c: 2, r: 1, role: 'ListenHit', label: 'Any → Swift 2' },
+        ]
+      },
+      {
+        id: 'starshot_bow', name: 'Starshot Recurve', cls: 'Ranger', tier: 'Tier 2', rarity: 'Legendary', price: 11,
+        role: 'Weapon', mode: 'Cooldown', cd: '1.25s', acc: '100%', dmg: '240%', blk: '—', heal: '—',
+        status: 'Self Focus 5 • Vamp 3', flags: ['alwaysHits', 'piercing'], tags: ['Weapon', 'Bow'],
+        desc: 'Heavy 2×3 precision greatbow combining unblockable piercing crits with Vamp sustain.',
+        archetype: 'Gale Bow', shape: '2x3', cells: [[0,0],[1,0],[0,1],[1,1],[0,2],[1,2]], sockets: []
+      },
+      {
+        id: 'frostbite_quiver', name: 'Glacial Chronoquiver', cls: 'Ranger', tier: 'Tier 2', rarity: 'Epic', price: 8,
+        role: 'Accessory', mode: 'StartOfBattle', cd: '—', acc: '—', dmg: '—', blk: '—', heal: '—',
+        status: 'Enemy Freeze 3 • Seal 1 • Self Swift 5', flags: [], tags: ['Arrow', 'Frost', 'Accessory'],
+        desc: 'O (2×2) endgame quiver engine giving left Bow +30% Haste & right Weapon +15% DMG.',
+        archetype: 'Gale Bow', shape: 'O (2x2)', cells: [[0,0],[1,0],[0,1],[1,1]],
+        sockets: [
+          { c: -1, r: 0, role: 'BuffTarget', label: 'Bow +30% Haste' },
+          { c: 2, r: 0, role: 'BuffTarget', label: 'Weapon +15% DMG' },
+        ]
+      },
+      {
+        id: 'viper_sanctum', name: "Huntmaster's Snare Net", cls: 'Ranger', tier: 'Tier 2', rarity: 'Legendary', price: 12,
+        role: 'Accessory', mode: 'StartOfBattle', cd: '—', acc: '—', dmg: '—', blk: '—', heal: '—',
+        status: 'Enemy Poison 6 • Bleed 4 • Freeze 3', flags: [], tags: ['Trap', 'Poison', 'Accessory'],
+        desc: '3×3 Hollow-O ambush net! Drop Viper Stiletto inside its center for +50% Haste!',
+        archetype: 'Viper Poison', shape: '3x3 Hollow-O', cells: [[0,0],[1,0],[2,0],[0,1],[2,1],[0,2],[1,2],[2,2]],
+        sockets: [{ c: 1, r: 1, role: 'BuffTarget', label: 'CENTER: Any Weapon +50% Haste' }]
+      },
+
+      // ================= WIZARD BASE (9) =================
+      {
+        id: 'training_staff', name: 'Training Staff', cls: 'Wizard', tier: 'Base', rarity: 'Common', price: 3,
+        role: 'Weapon', mode: 'Cooldown', cd: '2.0s', acc: '90%', dmg: '85%', blk: '—', heal: '—',
+        status: 'None', flags: [], tags: ['Weapon', 'Staff'],
+        desc: 'Wiki starter staff! On attack, triggers the adjacent Spell on its right side.',
+        archetype: 'Archmage Staff', shape: '1x2', cells: [[0,0],[0,1]],
+        sockets: [{ c: 1, r: 0, role: 'ActivateTarget', label: 'Spell Trigger (Right)' }]
+      },
+      {
+        id: 'arcane_bolt', name: 'Beginner Magic: Bolt', cls: 'Wizard', tier: 'Base', rarity: 'Common', price: 3,
+        role: 'Spell', mode: 'TriggeredOnly', cd: '—', acc: '86%', dmg: '135%', blk: '—', heal: '—',
+        status: 'None', flags: [], tags: ['Weapon', 'Spell'],
+        desc: 'Fires free when linked to a Staff! Combines into Z-shaped Arcane Barrage.',
+        archetype: 'Astral Arcane', shape: '2x1', cells: [[0,0],[1,0]], sockets: []
+      },
+      {
+        id: 'fire_scroll', name: 'Beginner Magic: Spark', cls: 'Wizard', tier: 'Base', rarity: 'Common', price: 3,
+        role: 'Spell', mode: 'TriggeredOnly', cd: '—', acc: '88%', dmg: '115%', blk: '—', heal: '—',
+        status: 'Enemy Burn 3', flags: [], tags: ['Weapon', 'Spell', 'Fire'],
+        desc: 'Wiki Fire Mage chain starter! Duplicate-merges into Fireball → Meteor.',
+        archetype: 'Pyromancer', shape: '1x2', cells: [[0,0],[0,1]], sockets: []
+      },
+      {
+        id: 'frost_orb', name: 'Beginner Magic: Rime', cls: 'Wizard', tier: 'Base', rarity: 'Common', price: 2,
+        role: 'Spell', mode: 'TriggeredOnly', cd: '—', acc: '92%', dmg: '85%', blk: '—', heal: '—',
+        status: 'Enemy Freeze 2', flags: [], tags: ['Weapon', 'Spell', 'Frost'],
+        desc: 'Compact 1×1 triggered frost spell ideal for center sockets!',
+        archetype: 'Frost Control', shape: '1x1', cells: [[0,0]], sockets: []
+      },
+      {
+        id: 'mana_crystal', name: 'Mana Prism', cls: 'Wizard', tier: 'Base', rarity: 'Uncommon', price: 3,
+        role: 'Accessory', mode: 'TriggeredOnly', cd: '—', acc: '—', dmg: '—', blk: '—', heal: '—',
+        status: 'None', flags: [], tags: ['Gem', 'Accessory'],
+        desc: '4-way arcane battery granting +15% Haste / +10% DMG to adjacent Staves & Spells.',
+        archetype: 'Archmage Staff', shape: '1x1', cells: [[0,0]],
+        sockets: [
+          { c: 0, r: -1, role: 'BuffTarget', label: 'Staff/Spell +15% Haste' },
+          { c: 1, r: 0, role: 'BuffTarget', label: 'Staff/Spell +15% Haste' },
+          { c: 0, r: 1, role: 'BuffTarget', label: 'Staff/Spell +15% Haste' },
+          { c: -1, r: 0, role: 'BuffTarget', label: 'Staff/Spell +15% Haste' },
+        ]
+      },
+      {
+        id: 'apprentice_rod', name: 'Apprentice Staff', cls: 'Wizard', tier: 'Base', rarity: 'Uncommon', price: 4,
+        role: 'Weapon', mode: 'Cooldown', cd: '2.1s', acc: '90%', dmg: '110%', blk: '—', heal: '—',
+        status: 'Enemy Poison 2', flags: [], tags: ['Weapon', 'Staff'],
+        desc: '1×3 double-trigger rod! Activates BOTH left and right adjacent Spells every attack.',
+        archetype: 'Archmage Staff', shape: '1x3', cells: [[0,0],[0,1],[0,2]],
+        sockets: [
+          { c: -1, r: 0, role: 'ActivateTarget', label: 'Spell Trigger (+10% Haste)' },
+          { c: 1, r: 0, role: 'ActivateTarget', label: 'Spell Trigger (+10% Haste)' },
+        ]
+      },
+      {
+        id: 'astral_astrolabe', name: 'Astral Astrolabe', cls: 'Wizard', tier: 'Base', rarity: 'Rare', price: 4,
+        role: 'Accessory', mode: 'StartOfBattle', cd: '—', acc: '—', dmg: '—', blk: '—', heal: '—',
+        status: 'Self Focus 3', flags: [], tags: ['Gem', 'Spell', 'Accessory'],
+        desc: 'Cross (+) star dial! 4 inner corner pockets empower adjacent Spells (+18% DMG / +15% Haste).',
+        archetype: 'Astral Arcane', shape: 'Cross (+)', cells: [[1,0],[0,1],[1,1],[2,1],[1,2]],
+        sockets: [
+          { c: 0, r: 0, role: 'BuffTarget', label: 'Spell +18% DMG / +15% Haste' },
+          { c: 2, r: 0, role: 'BuffTarget', label: 'Spell +18% DMG / +15% Haste' },
+          { c: 0, r: 2, role: 'BuffTarget', label: 'Spell +18% DMG / +15% Haste' },
+          { c: 2, r: 2, role: 'BuffTarget', label: 'Spell +18% DMG / +15% Haste' },
+        ]
+      },
+      {
+        id: 'rune_grimoire', name: 'Spellweaver Tome', cls: 'Wizard', tier: 'Base', rarity: 'Rare', price: 5,
+        role: 'Spell', mode: 'StartOfBattle', cd: '—', acc: '—', dmg: '—', blk: '—', heal: '—',
+        status: 'Enemy Seal 1', flags: [], tags: ['Spell', 'Accessory'],
+        desc: 'O (2×2) grimoire sealing enemy triggers and amplifying top/bottom Spells (+20% DMG).',
+        archetype: 'Astral Arcane', shape: 'O (2x2)', cells: [[0,0],[1,0],[0,1],[1,1]],
+        sockets: [
+          { c: 0, r: -1, role: 'BuffTarget', label: 'Spell +20% DMG' },
+          { c: 0, r: 2, role: 'BuffTarget', label: 'Spell +20% DMG' },
+        ]
+      },
+      {
+        id: 'arcane_robe', name: 'Astral Vestments', cls: 'Wizard', tier: 'Base', rarity: 'Rare', price: 5,
+        role: 'Armor', mode: 'StartOfBattle', cd: '—', acc: '—', dmg: '—', blk: '2.1× ATK', heal: '—',
+        status: 'Self Focus 3', flags: [], tags: ['Armor'],
+        desc: 'O (2×2) Wizard coat giving strong opening Block and Focus crit scaling.',
+        archetype: 'Frost Control', shape: 'O (2x2)', cells: [[0,0],[1,0],[0,1],[1,1]], sockets: []
+      },
+
+      // ================= WIZARD MERGED (17) =================
+      {
+        id: 'wyrdwood_staff', name: 'Wyrdwood Staff', cls: 'Wizard', tier: 'Tier 1', rarity: 'Uncommon', price: 5,
+        role: 'Weapon', mode: 'Cooldown', cd: '1.85s', acc: '92%', dmg: '130%', blk: '—', heal: '—',
+        status: 'None', flags: [], tags: ['Weapon', 'Staff'],
+        desc: 'J-shaped Wiki dual-trigger staff! Fires left & right adjacent Spells.',
+        archetype: 'Archmage Staff', shape: 'J-Shape', cells: [[1,0],[1,1],[1,2],[0,2]],
+        sockets: [
+          { c: 0, r: 0, role: 'ActivateTarget', label: 'Spell Trigger (+15% Haste)' },
+          { c: 2, r: 0, role: 'ActivateTarget', label: 'Spell Trigger (+15% Haste)' },
+        ]
+      },
+      {
+        id: 'arcane_barrage', name: 'Arcane Barrage', cls: 'Wizard', tier: 'Tier 1', rarity: 'Uncommon', price: 5,
+        role: 'Spell', mode: 'TriggeredOnly', cd: '—', acc: '90%', dmg: '190%', blk: '—', heal: '—',
+        status: 'None', flags: ['piercing'], tags: ['Weapon', 'Spell'],
+        desc: 'Z-shaped armor-piercing spell burst triggered by Staves. Ignores Block completely.',
+        archetype: 'Astral Arcane', shape: 'Z-Shape', cells: [[0,0],[1,0],[1,1],[2,1]], sockets: []
+      },
+      {
+        id: 'fireball_scroll', name: 'Intermediate Magic: Fireball', cls: 'Wizard', tier: 'Tier 1', rarity: 'Rare', price: 6,
+        role: 'Spell', mode: 'TriggeredOnly', cd: '—', acc: '90%', dmg: '185%', blk: '—', heal: '—',
+        status: 'Enemy Burn 5', flags: [], tags: ['Weapon', 'Spell', 'Fire'],
+        desc: 'O (2×2) mid-tier Fire Mage spell! Massive Burn stacking on every staff activation.',
+        archetype: 'Pyromancer', shape: 'O (2x2)', cells: [[0,0],[1,0],[0,1],[1,1]], sockets: []
+      },
+      {
+        id: 'icicle_summon', name: 'Intermediate Magic: Icicle', cls: 'Wizard', tier: 'Tier 1', rarity: 'Rare', price: 6,
+        role: 'Spell', mode: 'TriggeredOnly', cd: '—', acc: '94%', dmg: '155%', blk: '—', heal: '—',
+        status: 'Enemy Freeze 3 • Seal 1', flags: [], tags: ['Weapon', 'Spell', 'Frost'],
+        desc: 'L-Mini control spell locking down both enemy cooldowns and item triggers.',
+        archetype: 'Frost Control', shape: 'L-Mini', cells: [[0,0],[0,1],[1,1]], sockets: []
+      },
+      {
+        id: 'flame_scepter', name: 'Flame Scepter', cls: 'Wizard', tier: 'Tier 1', rarity: 'Rare', price: 6,
+        role: 'Weapon', mode: 'Cooldown', cd: '1.85s', acc: '92%', dmg: '155%', blk: '—', heal: '—',
+        status: 'Enemy Burn 3', flags: [], tags: ['Weapon', 'Staff', 'Fire'],
+        desc: 'L-shaped Burn staff activating two inner-edge Spells per swing.',
+        archetype: 'Pyromancer', shape: 'L-Shape', cells: [[0,0],[0,1],[0,2],[1,2]],
+        sockets: [
+          { c: 1, r: 0, role: 'ActivateTarget', label: 'Spell Trigger (Burn)' },
+          { c: 1, r: 1, role: 'ActivateTarget', label: 'Spell Trigger (Burn)' },
+        ]
+      },
+      {
+        id: 'glacial_scepter', name: 'Glacial Scepter', cls: 'Wizard', tier: 'Tier 1', rarity: 'Rare', price: 6,
+        role: 'Weapon', mode: 'Cooldown', cd: '1.9s', acc: '93%', dmg: '140%', blk: '—', heal: '—',
+        status: 'Enemy Freeze 2', flags: [], tags: ['Weapon', 'Staff', 'Frost'],
+        desc: 'L-shaped Frost dual-trigger staff pairing naturally with Icicle & Blizzard.',
+        archetype: 'Frost Control', shape: 'L-Shape', cells: [[0,0],[0,1],[0,2],[1,2]],
+        sockets: [
+          { c: 1, r: 0, role: 'ActivateTarget', label: 'Spell Trigger (Frost)' },
+          { c: 1, r: 1, role: 'ActivateTarget', label: 'Spell Trigger (Frost)' },
+        ]
+      },
+      {
+        id: 'leyline_conduit', name: 'Leyline Conduit', cls: 'Wizard', tier: 'Tier 1', rarity: 'Rare', price: 6,
+        role: 'Accessory', mode: 'StartOfBattle', cd: '—', acc: '—', dmg: '—', blk: '—', heal: '—',
+        status: 'Self Swift 4 • Focus 3', flags: [], tags: ['Gem', 'Accessory'],
+        desc: 'High-octane 1×1 Wizard battery giving +20% Haste & +12% DMG to all 4 neighbors.',
+        archetype: 'Astral Arcane', shape: '1x1', cells: [[0,0]],
+        sockets: [
+          { c: 0, r: -1, role: 'BuffTarget', label: 'Staff/Spell +20% Haste' },
+          { c: 1, r: 0, role: 'BuffTarget', label: 'Staff/Spell +20% Haste' },
+          { c: 0, r: 1, role: 'BuffTarget', label: 'Staff/Spell +20% Haste' },
+          { c: -1, r: 0, role: 'BuffTarget', label: 'Staff/Spell +20% Haste' },
+        ]
+      },
+      {
+        id: 'arch_vestments', name: 'Archmage Vestments', cls: 'Wizard', tier: 'Tier 1', rarity: 'Epic', price: 8,
+        role: 'Armor', mode: 'StartOfBattle', cd: '—', acc: '—', dmg: '—', blk: '3.1× ATK', heal: '—',
+        status: 'Self Focus 5 • Regen 2', flags: [], tags: ['Armor'],
+        desc: 'Tall 2×3 arcane plate keeping glass-cannon Spell chains alive past Berserk.',
+        archetype: 'Frost Control', shape: '2x3', cells: [[0,0],[1,0],[0,1],[1,1],[0,2],[1,2]],
+        sockets: [
+          { c: -1, r: 1, role: 'BuffTarget', label: 'Spell +15% DMG' },
+          { c: 2, r: 1, role: 'BuffTarget', label: 'Spell +15% DMG' },
+        ]
+      },
+      {
+        id: 'archmage_staff', name: 'Archmage Sovereign Staff', cls: 'Wizard', tier: 'Tier 2', rarity: 'Legendary', price: 11,
+        role: 'Weapon', mode: 'Cooldown', cd: '1.5s', acc: '96%', dmg: '190%', blk: '—', heal: '—',
+        status: 'Self Swift 3', flags: [], tags: ['Weapon', 'Staff'],
+        desc: 'T-Large triple-trigger apex staff! Fires Spells on Left, Right, AND Top simultaneously!',
+        archetype: 'Archmage Staff', shape: 'T-Large', cells: [[0,0],[1,0],[2,0],[1,1],[1,2]],
+        sockets: [
+          { c: 0, r: 1, role: 'ActivateTarget', label: 'Spell Trigger (+20% Haste)' },
+          { c: 2, r: 1, role: 'ActivateTarget', label: 'Spell Trigger (+20% Haste)' },
+          { c: 1, r: -1, role: 'ActivateTarget', label: 'Spell Trigger (+20% Haste)' },
+        ]
+      },
+      {
+        id: 'meteor_spell', name: 'Advanced Magic: Meteor', cls: 'Wizard', tier: 'Tier 2', rarity: 'Legendary', price: 12,
+        role: 'Spell', mode: 'TriggeredOnly', cd: '—', acc: '100%', dmg: '310%', blk: '—', heal: '—',
+        status: 'Enemy Burn 8', flags: ['alwaysHits'], tags: ['Weapon', 'Spell', 'Fire'],
+        desc: 'Iconic 2×3 Wiki finisher (from gameplay ref!). Unavoidable apocalyptic burn burst.',
+        archetype: 'Pyromancer', shape: '2x3', cells: [[0,0],[1,0],[0,1],[1,1],[0,2],[1,2]], sockets: []
+      },
+      {
+        id: 'blizzard_spell', name: 'Advanced Magic: Blizzard', cls: 'Wizard', tier: 'Tier 2', rarity: 'Epic', price: 10,
+        role: 'Spell', mode: 'TriggeredOnly', cd: '—', acc: '96%', dmg: '220%', blk: '—', heal: '—',
+        status: 'Enemy Freeze 5 • Seal 2 • Stun 1', flags: [], tags: ['Weapon', 'Spell', 'Frost'],
+        desc: 'Massive 2×3 crowd-control storm shutting down entire enemy backpacks.',
+        archetype: 'Frost Control', shape: '2x3', cells: [[0,0],[1,0],[0,1],[1,1],[0,2],[1,2]], sockets: []
+      },
+      {
+        id: 'astral_nova', name: 'Astral Nova', cls: 'Wizard', tier: 'Tier 2', rarity: 'Legendary', price: 11,
+        role: 'Spell', mode: 'TriggeredOnly', cd: '—', acc: '100%', dmg: '275%', blk: '—', heal: '—',
+        status: 'Self Focus 4', flags: ['alwaysHits', 'piercing'], tags: ['Weapon', 'Spell'],
+        desc: 'Cross (+) unblockable arcane nuke. Shreds Aegis Bulwark & Dodge Rogues alike.',
+        archetype: 'Astral Arcane', shape: 'Cross (+)', cells: [[1,0],[0,1],[1,1],[2,1],[1,2]], sockets: []
+      },
+      {
+        id: 'inferno_codex', name: 'Inferno Codex', cls: 'Wizard', tier: 'Tier 2', rarity: 'Legendary', price: 11,
+        role: 'Spell', mode: 'Cooldown', cd: '2.4s', acc: '95%', dmg: '160%', blk: '—', heal: '—',
+        status: 'Enemy Burn 5 • Seal 2', flags: [], tags: ['Spell', 'Fire', 'Accessory'],
+        desc: '2×3 grimoire triggering & buffing adjacent left/right Spells (+25% DMG).',
+        archetype: 'Pyromancer', shape: '2x3', cells: [[0,0],[1,0],[0,1],[1,1],[0,2],[1,2]],
+        sockets: [
+          { c: -1, r: 1, role: 'ActivateTarget', label: 'Spell Trigger +25% DMG' },
+          { c: 2, r: 1, role: 'ActivateTarget', label: 'Spell Trigger +25% DMG' },
+        ]
+      },
+      {
+        id: 'pyromancer_rod', name: 'Pyromancer Grand Rod', cls: 'Wizard', tier: 'Tier 2', rarity: 'Legendary', price: 11,
+        role: 'Weapon', mode: 'Cooldown', cd: '1.55s', acc: '95%', dmg: '215%', blk: '—', heal: '—',
+        status: 'Enemy Burn 6', flags: [], tags: ['Weapon', 'Staff', 'Fire'],
+        desc: 'Long 1×4 flame staff with 4 ActivateTarget Spell sockets flanking both sides!',
+        archetype: 'Pyromancer', shape: '1x4', cells: [[0,0],[0,1],[0,2],[0,3]],
+        sockets: [
+          { c: -1, r: 1, role: 'ActivateTarget', label: 'Spell Trigger +20% DMG' },
+          { c: 1, r: 1, role: 'ActivateTarget', label: 'Spell Trigger +20% DMG' },
+          { c: -1, r: 2, role: 'ActivateTarget', label: 'Spell Trigger +20% DMG' },
+          { c: 1, r: 2, role: 'ActivateTarget', label: 'Spell Trigger +20% DMG' },
+        ]
+      },
+      {
+        id: 'permafrost_rod', name: 'Permafrost Rod', cls: 'Wizard', tier: 'Tier 2', rarity: 'Epic', price: 9,
+        role: 'Weapon', mode: 'Cooldown', cd: '1.45s', acc: '95%', dmg: '185%', blk: '—', heal: '—',
+        status: 'Enemy Freeze 4 • Self Swift 3', flags: [], tags: ['Weapon', 'Staff', 'Frost'],
+        desc: 'Long 1×4 frost tempo staff accelerating 4 flanking Spells by +22% Haste.',
+        archetype: 'Frost Control', shape: '1x4', cells: [[0,0],[0,1],[0,2],[0,3]],
+        sockets: [
+          { c: -1, r: 1, role: 'ActivateTarget', label: 'Spell Trigger +22% Haste' },
+          { c: 1, r: 1, role: 'ActivateTarget', label: 'Spell Trigger +22% Haste' },
+          { c: -1, r: 2, role: 'ActivateTarget', label: 'Spell Trigger +22% Haste' },
+          { c: 1, r: 2, role: 'ActivateTarget', label: 'Spell Trigger +22% Haste' },
+        ]
+      },
+      {
+        id: 'sanctum_sigil', name: 'Grand Arcane Sanctum', cls: 'Wizard', tier: 'Tier 2', rarity: 'Legendary', price: 13,
+        role: 'Armor', mode: 'Cooldown', cd: '2.0s', acc: '100%', dmg: '—', blk: '3.8× ATK', heal: '—',
+        status: 'Self Focus 6 • Trigger Center Spell', flags: [], tags: ['Armor', 'Spell'],
+        desc: '3×3 Hollow-O arcane circle! Fires the 1×1 Spell placed inside its center (+35% DMG) + top/bottom.',
+        archetype: 'Astral Arcane', shape: '3x3 Hollow-O', cells: [[0,0],[1,0],[2,0],[0,1],[2,1],[0,2],[1,2],[2,2]],
+        sockets: [
+          { c: 1, r: 1, role: 'ActivateTarget', label: 'CENTER: Spell Trigger +35% DMG' },
+          { c: 1, r: -1, role: 'ActivateTarget', label: 'Spell Trigger +20% DMG' },
+          { c: 1, r: 3, role: 'ActivateTarget', label: 'Spell Trigger +20% DMG' },
+        ]
+      },
+      {
+        id: 'cataclysm_orb', name: 'Singularity Core', cls: 'Wizard', tier: 'Tier 2', rarity: 'Legendary', price: 14,
+        role: 'Spell', mode: 'TriggeredOnly', cd: '—', acc: '100%', dmg: '480%', blk: '—', heal: '—',
+        status: 'Enemy Burn 10 • Stun 1', flags: ['alwaysHits', 'piercing'], tags: ['Weapon', 'Spell', 'Fire'],
+        desc: 'Apex 3×3 Solid cosmic spell (9 cells)! Meteor + Astral Nova fused into one unavoidable catastrophe.',
+        archetype: 'Pyromancer', shape: '3x3 Solid', cells: [[0,0],[1,0],[2,0],[0,1],[1,1],[2,1],[0,2],[1,2],[2,2]], sockets: []
+      },
+    ];
+
+    const RECIPES = [
+      // Warrior — Runic Blade (5)
+      { id: 'r1', a: 'training_blade', b: 'iron_whetstone', result: 'tempered_longsword', tree: 'w_blade' },
+      { id: 'r2', a: 'tempered_longsword', b: 'mithril_bar', result: 'runic_excalibur', tree: 'w_blade' },
+      { id: 'r3', a: 'training_blade', b: 'training_blade', result: 'twin_duelist', tree: 'w_blade' },
+      { id: 'r4', a: 'twin_duelist', b: 'focus_band', result: 'phantom_rapier', tree: 'w_blade' },
+      { id: 'r57', a: 'heavy_club', b: 'runic_anvil', result: 'warlord_banner', tree: 'w_blade' },
+
+      // Warrior — Spiral Spike & Bastion (7)
+      { id: 'r5', a: 'soldier_spear', b: 'thorn_fang', result: 'barbed_pike', tree: 'w_spike' },
+      { id: 'r6', a: 'barbed_pike', b: 'quick_crystal', result: 'spiral_lance', tree: 'w_spike' },
+      { id: 'r7', a: 'oak_buckler', b: 'thorn_fang', result: 'spiked_targe', tree: 'w_spike' },
+      { id: 'r8', a: 'quilted_jerkin', b: 'oak_buckler', result: 'plated_cuirass', tree: 'w_spike' },
+      { id: 'r9', a: 'spiked_hauberk', b: 'spiked_targe', result: 'juggernaut_plate', tree: 'w_spike' },
+      { id: 'r10', a: 'bastion_shield', b: 'mithril_bar', result: 'aegis_bulwark', tree: 'w_spike' },
+      { id: 'r56', a: 'tower_pavise', b: 'plated_cuirass', result: 'iron_colossus', tree: 'w_spike' },
+
+      // Warrior — Bloodforge & Heavy Bruiser (5)
+      { id: 'r11', a: 'heavy_club', b: 'thorn_fang', result: 'spiked_maul', tree: 'w_blood' },
+      { id: 'r12', a: 'spiked_maul', b: 'ember_cinder', result: 'molten_warhammer', tree: 'w_blood' },
+      { id: 'r13', a: 'iron_dagger', b: 'ember_cinder', result: 'crimson_dirk', tree: 'w_blood' },
+      { id: 'r14', a: 'war_cleaver', b: 'red_flask', result: 'blood_cleaver', tree: 'w_blood' },
+      { id: 'r15', a: 'blood_cleaver', b: 'blood_chalice', result: 'executioner_axe', tree: 'w_blood' },
+
+      // Ranger — Gale Bow & Frost (6)
+      { id: 'r16', a: 'short_bow', b: 'quick_crystal', result: 'swift_shortbow', tree: 'r_bow' },
+      { id: 'r17', a: 'swift_shortbow', b: 'focus_band', result: 'gale_longbow', tree: 'r_bow' },
+      { id: 'r18', a: 'hunting_bow', b: 'frost_arrow', result: 'frost_longbow', tree: 'r_bow' },
+      { id: 'r19', a: 'hunting_bow', b: 'mithril_bar', result: 'starshot_bow', tree: 'r_bow' },
+      { id: 'r20', a: 'leather_quiver', b: 'ember_cinder', result: 'blazing_quiver', tree: 'r_bow' },
+      { id: 'r21', a: 'frost_arrow', b: 'chrono_prism', result: 'frostbite_quiver', tree: 'r_bow' },
+
+      // Ranger — Viper Poison & Daggers (5)
+      { id: 'r22', a: 'throwing_knife', b: 'throwing_knife', result: 'twin_kunai', tree: 'r_poison' },
+      { id: 'r23', a: 'throwing_knife', b: 'venom_phial', result: 'viper_stiletto', tree: 'r_poison' },
+      { id: 'r24', a: 'viper_stiletto', b: 'twin_kunai', result: 'cobra_fangs', tree: 'r_poison' },
+      { id: 'r25', a: 'leather_quiver', b: 'venom_phial', result: 'venom_quiver', tree: 'r_poison' },
+      { id: 'r58', a: 'bear_trap', b: 'venom_quiver', result: 'viper_sanctum', tree: 'r_poison' },
+
+      // Ranger — Shadow Evasion & Crossbow (5)
+      { id: 'r26', a: 'frost_longbow', b: 'venom_quiver', result: 'plaguefrost_bow', tree: 'r_shadow' },
+      { id: 'r27', a: 'hand_crossbow', b: 'thorn_fang', result: 'snare_arbalest', tree: 'r_shadow' },
+      { id: 'r28', a: 'snare_arbalest', b: 'blazing_quiver', result: 'solar_arbalest', tree: 'r_shadow' },
+      { id: 'r29', a: 'ranger_cloak', b: 'venom_phial', result: 'nightshade_mantle', tree: 'r_shadow' },
+      { id: 'r30', a: 'nightshade_mantle', b: 'quick_crystal', result: 'phantom_shroud', tree: 'r_shadow' },
+
+      // Wizard — Archmage Staff & Triggers (6)
+      { id: 'r31', a: 'training_staff', b: 'training_staff', result: 'wyrdwood_staff', tree: 'z_staff' },
+      { id: 'r32', a: 'wyrdwood_staff', b: 'mana_crystal', result: 'archmage_staff', tree: 'z_staff' },
+      { id: 'r33', a: 'mana_crystal', b: 'quick_crystal', result: 'leyline_conduit', tree: 'z_staff' },
+      { id: 'r34', a: 'arcane_bolt', b: 'arcane_bolt', result: 'arcane_barrage', tree: 'z_staff' },
+      { id: 'r35', a: 'arcane_barrage', b: 'leyline_conduit', result: 'astral_nova', tree: 'z_staff' },
+      { id: 'r59', a: 'astral_astrolabe', b: 'arch_vestments', result: 'sanctum_sigil', tree: 'z_staff' },
+
+      // Wizard — Pyromancer Burn Chain (6)
+      { id: 'r36', a: 'fire_scroll', b: 'fire_scroll', result: 'fireball_scroll', tree: 'z_pyro' },
+      { id: 'r37', a: 'fireball_scroll', b: 'ember_cinder', result: 'meteor_spell', tree: 'z_pyro' },
+      { id: 'r38', a: 'apprentice_rod', b: 'fire_scroll', result: 'flame_scepter', tree: 'z_pyro' },
+      { id: 'r39', a: 'flame_scepter', b: 'ember_cinder', result: 'pyromancer_rod', tree: 'z_pyro' },
+      { id: 'r40', a: 'rune_grimoire', b: 'sunfire_core', result: 'inferno_codex', tree: 'z_pyro' },
+      { id: 'r60', a: 'meteor_spell', b: 'astral_nova', result: 'cataclysm_orb', tree: 'z_pyro' },
+
+      // Wizard — Frost Control & Ward (5)
+      { id: 'r41', a: 'frost_orb', b: 'arcane_bolt', result: 'icicle_summon', tree: 'z_frost' },
+      { id: 'r42', a: 'icicle_summon', b: 'frost_orb', result: 'blizzard_spell', tree: 'z_frost' },
+      { id: 'r43', a: 'apprentice_rod', b: 'frost_orb', result: 'glacial_scepter', tree: 'z_frost' },
+      { id: 'r44', a: 'glacial_scepter', b: 'chrono_prism', result: 'permafrost_rod', tree: 'z_frost' },
+      { id: 'r45', a: 'arcane_robe', b: 'mithril_bar', result: 'arch_vestments', tree: 'z_frost' },
+
+      // Universal — Alchemy, Plate & Signets (10)
+      { id: 'r46', a: 'red_flask', b: 'red_flask', result: 'vitality_elixir', tree: 'universal' },
+      { id: 'r47', a: 'vitality_elixir', b: 'quick_crystal', result: 'purify_locket', tree: 'universal' },
+      { id: 'r48', a: 'red_flask', b: 'thorn_fang', result: 'blood_chalice', tree: 'universal' },
+      { id: 'r49', a: 'focus_band', b: 'iron_whetstone', result: 'garnet_signet', tree: 'universal' },
+      { id: 'r50', a: 'garnet_signet', b: 'mithril_bar', result: 'sovereign_seal', tree: 'universal' },
+      { id: 'r51', a: 'quick_crystal', b: 'quick_crystal', result: 'chrono_prism', tree: 'universal' },
+      { id: 'r52', a: 'ember_cinder', b: 'ember_cinder', result: 'sunfire_core', tree: 'universal' },
+      { id: 'r53', a: 'quilted_jerkin', b: 'mithril_bar', result: 'starforged_plate', tree: 'universal' },
+      { id: 'r54', a: 'starforged_plate', b: 'runic_anvil', result: 'citadel_heart', tree: 'universal' },
+      { id: 'r55', a: 'chrono_prism', b: 'sunfire_core', result: 'arcane_ring_frame', tree: 'universal' },
+    ];
+
+    const TREE_META = [
+      { key: 'w_blade', cls: 'Warrior', title: 'Warrior • Runic Blade & Banners', desc: 'T-Large Excalibur, 1×4 Phantom Rapier, Z-Twinblade, and T-Shape Warlord Banner.' },
+      { key: 'w_spike', cls: 'Warrior', title: 'Warrior • Spiral Spike & Colossus', desc: '1×4 Spiral Lance, 3×3 Hollow-O Juggernaut Plate & 3×3 Solid Titan Bulwark.' },
+      { key: 'w_blood', cls: 'Warrior', title: 'Warrior • Bloodforge & Heavy Bruiser', desc: 'L-Maul → T-Large Warhammer, T-Reaver → 2×3 Crimson Executioner.' },
+      { key: 'r_bow', cls: 'Ranger', title: 'Ranger • Gale Bow & Frost Arrows', desc: 'L-Mini → L/J → L-Large Gale Sovereign & 2×3 Starshot Recurve.' },
+      { key: 'r_poison', cls: 'Ranger', title: 'Ranger • Viper Poison & Snare Net', desc: 'U-Trap → 3×3 Hollow-O Snare Net cradling 1×1 Viper Stiletto & S-Cobra Fangs.' },
+      { key: 'r_shadow', cls: 'Ranger', title: 'Ranger • Shadow Evasion & Crossbows', desc: 'T-Large Solar Arbalest, U-Nightshade Mantle & 2×3 Phantom Shroud.' },
+      { key: 'z_staff', cls: 'Wizard', title: 'Wizard • Archmage Staff & Sanctum', desc: 'T-Large Triple-Trigger Staff, Cross (+) Astral Nova & 3×3 Hollow-O Grand Sanctum.' },
+      { key: 'z_pyro', cls: 'Wizard', title: 'Wizard • Pyromancer → Singularity', desc: 'O-Fireball → 2×3 Meteor → 3×3 Solid Singularity Core (480% DMG, Burn 10).' },
+      { key: 'z_frost', cls: 'Wizard', title: 'Wizard • Frost Control & Ward', desc: 'L-Mini Icicle → 2×3 Blizzard, 1×4 Permafrost Rod & 2×3 Archmage Vestments.' },
+      { key: 'universal', cls: 'Universal', title: 'Universal • Halo, Citadel & Signets', desc: 'Z-Chrono Prism, Cross (+) Sovereign Signet, 3×3 Hollow-O Halo & 3×3 Solid Citadel.' },
+    ];
+
+    const SAMPLE_BUILDS = [
+      { cls: 'Warrior', name: 'Hollow-O Juggernaut Spike', tier: 'Rare (36)', focus: 'Center-Pocket Counter Engine',
+        itemIds: ['juggernaut_plate', 'spiral_lance', 'spiked_targe', 'sovereign_seal', 'purify_locket', 'thorn_fang'],
+        note: 'Drop Briar Fang inside the 3×3 Hollow-O center for ListenHit → Spike 4 while 1×4 Spiral Lance & Cross (+) Signet flank it.' },
+      { cls: 'Warrior', name: 'Colossus Titan Wall', tier: 'Legendary (48)', focus: 'Max Block + Excalibur Pierce',
+        itemIds: ['iron_colossus', 'runic_excalibur', 'phantom_rapier', 'warlord_banner', 'chrono_prism', 'purify_locket'],
+        note: '3×3 Solid Titan Bulwark (9c) generates monstrous 6.0× Block while T-Large Excalibur & 1×4 Rapier pierce straight through.' },
+      { cls: 'Warrior', name: 'Crimson Bloodforge Bruiser', tier: 'Rare (36)', focus: '2×3 Cleave + T-Large Stun',
+        itemIds: ['executioner_axe', 'molten_warhammer', 'crimson_dirk', 'blood_chalice', 'sunfire_core', 'purify_locket'],
+        note: '2×3 Crimson Executioner + T-Large Molten Warhammer lock enemy healing with Bleed & stun cycles.' },
+      { cls: 'Ranger', name: 'Viper Sanctum Ambush', tier: 'Rare (36)', focus: '3×3 Hollow-O Trap Pocket',
+        itemIds: ['viper_sanctum', 'viper_stiletto', 'cobra_fangs', 'plaguefrost_bow', 'purify_locket'],
+        note: 'Slot 1×1 Viper Stiletto inside the 3×3 Hollow-O Snare Net (+50% Haste) alongside S-Cobra Fangs & U-Plaguefrost Bow.' },
+      { cls: 'Ranger', name: 'Gale Starshot Sniper', tier: 'Rare (36)', focus: 'L-Large + 2×3 Double Bow',
+        itemIds: ['gale_longbow', 'starshot_bow', 'frostbite_quiver', 'sovereign_seal', 'chrono_prism'],
+        note: 'Dual alwaysHits bows tessellated around Cross (+) Sovereign Signet & Z-Chrono Prism.' },
+      { cls: 'Ranger', name: 'Solar Phantom Evasion', tier: 'Legendary (48)', focus: '2×3 Dodge + T-Large Siege',
+        itemIds: ['solar_arbalest', 'phantom_shroud', 'blazing_quiver', 'arcane_ring_frame', 'viper_stiletto', 'purify_locket'],
+        note: 'Halo of Convergence (3×3 Hollow-O) supercharges Viper Stiletto while T-Large Solar Arbalest pierces tanks.' },
+      { cls: 'Wizard', name: 'Singularity Cataclysm', tier: 'Legendary (48)', focus: '3×3 Solid Apex Nuke',
+        itemIds: ['archmage_staff', 'cataclysm_orb', 'inferno_codex', 'leyline_conduit', 'chrono_prism', 'purify_locket'],
+        note: 'T-Large Archmage Staff fires the massive 3×3 Solid Singularity Core (480% DMG, alwaysHits, piercing, Burn 10).' },
+      { cls: 'Wizard', name: 'Grand Arcane Sanctum', tier: 'Rare (36)', focus: '3×3 Hollow-O Center Spell',
+        itemIds: ['sanctum_sigil', 'frost_orb', 'permafrost_rod', 'astral_nova', 'leyline_conduit'],
+        note: '3×3 Hollow-O Grand Arcane Sanctum triggers Rime Orb inside its core (+35% DMG) + Cross (+) Astral Nova!' },
+      { cls: 'Wizard', name: 'Pyromancer Meteor Wall', tier: 'Rare (36)', focus: 'Dual 2×3 Burn Spells',
+        itemIds: ['pyromancer_rod', 'meteor_spell', 'blizzard_spell', 'arch_vestments', 'sunfire_core'],
+        note: '1×4 Pyromancer Rod flanks both 2×3 Meteor & 2×3 Blizzard for simultaneous Burn 8 + Freeze 5 + Stun 1.' },
+    ];
+
+    const ITEM_MAP = Object.fromEntries(ITEMS.map(it => [it.id, it]));
+    let activeTab = 'catalog';
+    let activeCls = 'All';
+    let activeShapeFam = 'All';
+
+    function updateKPIs() {
+      const counts = { Universal: 0, Warrior: 0, Ranger: 0, Wizard: 0 };
+      const tiers = { Base: 0, 'Tier 1': 0, 'Tier 2': 0 };
+      const shapes = new Set();
+      ITEMS.forEach(it => { counts[it.cls]++; tiers[it.tier]++; shapes.add(it.shape); });
+
+      document.getElementById('kpi-total').textContent = ITEMS.length;
+      document.getElementById('kpi-by-class').textContent = `U ${counts.Universal} • W ${counts.Warrior} • R ${counts.Ranger} • Z ${counts.Wizard}`;
+      document.getElementById('kpi-split').textContent = `${tiers.Base} / ${tiers['Tier 1'] + tiers['Tier 2']}`;
+      document.getElementById('kpi-tiers').textContent = `${tiers['Tier 1']} Tier-1 • ${tiers['Tier 2']} Tier-2 Finishers`;
+      document.getElementById('kpi-recipes').textContent = RECIPES.length;
+      document.getElementById('kpi-shapes').textContent = shapes.size;
+      document.getElementById('nav-catalog').textContent = `Item Catalog (${ITEMS.length})`;
+
+      const badIds = RECIPES.filter(r => !ITEM_MAP[r.a] || !ITEM_MAP[r.b] || !ITEM_MAP[r.result]);
+      const unusedBase = ITEMS.filter(it => it.tier === 'Base' && !RECIPES.some(r => r.a === it.id || r.b === it.id));
+      const el = document.getElementById('kpi-integrity');
+      if (badIds.length === 0 && unusedBase.length === 0) {
+        el.textContent = '100% Connected • 0 Orphan Base';
+      } else {
+        el.textContent = `Check: ${badIds.length} bad / ${unusedBase.length} orphan`;
+        el.style.color = 'var(--error)';
+      }
+    }
+
+    function renderShapePills() {
+      const bar = document.getElementById('shape-pill-bar');
+      bar.innerHTML = SHAPE_FAMILIES.map(f => {
+        const cnt = f.key === 'All' ? ITEMS.length : ITEMS.filter(it => shapeFamilyOf(it.shape) === f.key).length;
+        const active = activeShapeFam === f.key;
+        const style = active
+          ? 'background:var(--primary); color:var(--primary-foreground); border-color:var(--primary);'
+          : 'background:var(--card); color:var(--foreground); border-color:var(--border);';
+        return `<button data-shape="${f.key}" class="shape-pill px-2.5 py-1 rounded-full text-xs font-medium border transition tabular-nums" style="${style}">${f.label} <span class="opacity-75">${cnt}</span></button>`;
+      }).join('');
+      bar.querySelectorAll('.shape-pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeShapeFam = btn.dataset.shape;
+          document.getElementById('filter-shape').value = activeShapeFam;
+          renderShapePills();
+          renderCatalog();
+        });
+      });
+    }
+
+    function getFootprintBounds(item) {
+      const pts = [...item.cells.map(([c, r]) => ({ c, r })), ...item.sockets.map(s => ({ c: s.c, r: s.r }))];
+      const minC = Math.min(...pts.map(p => p.c));
+      const maxC = Math.max(...pts.map(p => p.c));
+      const minR = Math.min(...pts.map(p => p.r));
+      const maxR = Math.max(...pts.map(p => p.r));
+      return { minC, maxC, minR, maxR, w: maxC - minC + 1, h: maxR - minR + 1 };
+    }
+
+    function renderFootprintSVG(item, cellSize = 14) {
+      const b = getFootprintBounds(item);
+      const pad = 4;
+      const svgW = b.w * cellSize + pad * 2;
+      const svgH = b.h * cellSize + pad * 2;
+      const rc = RARITY_COLOR[item.rarity] || '#94a3b8';
+
+      const bodySet = new Set(item.cells.map(([c, r]) => `${c},${r}`));
+
+      const bodyCells = item.cells.map(([c, r]) => {
+        const x = pad + (c - b.minC) * cellSize;
+        const y = pad + (r - b.minR) * cellSize;
+        return `<rect x="${x + 1}" y="${y + 1}" width="${cellSize - 2}" height="${cellSize - 2}" rx="2.5" fill="${rc}" fill-opacity="0.32" stroke="${rc}" stroke-width="1.5" />`;
+      }).join('');
+
+      const socketCells = item.sockets.map(s => {
+        const x = pad + (s.c - b.minC) * cellSize;
+        const y = pad + (s.r - b.minR) * cellSize;
+        const cx = x + cellSize / 2;
+        const cy = y + cellSize / 2;
+        const d = cellSize * 0.28;
+        const col = SOCKET_COLOR[s.role] || '#f59e0b';
+        const isInner = !bodySet.has(`${s.c},${s.r}`);
+        return `<g>
+          ${isInner ? `<rect x="${x + 1}" y="${y + 1}" width="${cellSize - 2}" height="${cellSize - 2}" rx="2.5" fill="${col}" fill-opacity="0.12" stroke="${col}" stroke-width="1.2" stroke-dasharray="2 2" />` : ''}
+          <polygon points="${cx},${cy - d} ${cx + d},${cy} ${cx},${cy + d} ${cx - d},${cy}" fill="${col}" />
+        </g>`;
+      }).join('');
+
+      return `<svg width="${svgW}" height="${svgH}" viewBox="0 0 ${svgW} ${svgH}" class="shrink-0 block">${bodyCells}${socketCells}</svg>`;
+    }
+
+    function badgeStyle(hex) {
+      return `color:${hex}; border-color:${hex}66; background:${hex}18;`;
+    }
+
+    function findRecipe(idA, idB) {
+      return RECIPES.find(r => (r.a === idA && r.b === idB) || (r.a === idB && r.b === idA)) || null;
+    }
+
+    function itemChip(id) {
+      const it = ITEM_MAP[id];
+      const rc = RARITY_COLOR[it.rarity];
+      return `<button data-item-id="${it.id}" class="chip-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition hover:opacity-85" style="${badgeStyle(rc)}">
+        <span>${it.name}</span>
+        <span class="opacity-75 font-normal">${it.shape}</span>
+      </button>`;
+    }
+
+    function renderCard(item) {
+      const rc = RARITY_COLOR[item.rarity];
+      const cc = CLASS_COLOR[item.cls] || '#94a3b8';
+      const stats = [];
+      if (item.dmg !== '—') stats.push(`DMG ${item.dmg}`);
+      if (item.blk !== '—') stats.push(`BLK ${item.blk}`);
+      if (item.heal !== '—') stats.push(`HEAL ${item.heal}`);
+      if (item.cd !== '—') stats.push(`CD ${item.cd}`);
+      const flagsHtml = item.flags.map(f => `<span class="px-1.5 py-0.5 rounded text-xs font-semibold border border-[var(--border)] bg-[var(--content)] text-[var(--primary)]">${f}</span>`).join('');
+      const tierBadge = item.tier === 'Base' ? 'Shop' : item.tier === 'Tier 1' ? 'T1' : 'T2';
+      const maxDim = Math.max(getFootprintBounds(item).w, getFootprintBounds(item).h);
+      const cellPx = maxDim >= 5 ? 10 : maxDim === 4 ? 11 : 13;
+
+      return `
+        <button data-item-id="${item.id}" class="item-card text-left w-full min-w-0 bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] rounded-xl p-3.5 transition flex flex-col gap-2.5">
+          <div class="flex items-start justify-between gap-2.5">
+            <div class="min-w-0 space-y-1">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="px-2 py-0.5 rounded-md text-xs font-semibold border" style="${badgeStyle(rc)}">${item.rarity}</span>
+                <span class="px-2 py-0.5 rounded-md text-xs font-medium border" style="${badgeStyle(cc)}">${item.cls}</span>
+                <span class="px-2 py-0.5 rounded-md text-xs border border-[var(--border)] bg-[var(--content)] font-medium">${tierBadge}</span>
+              </div>
+              <h3 class="text-sm font-bold leading-snug truncate">${item.name}</h3>
+              <div class="text-xs text-[var(--muted-foreground)]"><strong>${item.shape}</strong> (${item.cells.length}c) • ${item.role} • <span class="font-semibold text-[var(--foreground)]">${item.price}G</span></div>
+            </div>
+            <div class="rounded-lg border border-[var(--border)] bg-[var(--content)] p-1.5 flex items-center justify-center min-w-[54px] min-h-[54px] shrink-0">
+              ${renderFootprintSVG(item, cellPx)}
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-1.5 text-xs font-mono tabular-nums">
+            ${stats.map(s => `<span class="px-2 py-0.5 rounded bg-[var(--content)] border border-[var(--border)]">${s}</span>`).join('')}
+            ${flagsHtml}
+          </div>
+          ${item.status !== 'None' ? `<div class="text-xs font-medium text-[var(--primary)]">${item.status}</div>` : ''}
+          <p class="text-xs text-[var(--muted-foreground)] line-clamp-2">${item.desc}</p>
+        </button>
+      `;
+    }
+
+    function renderCatalog() {
+      const q = document.getElementById('search-input').value.trim().toLowerCase();
+      const tier = document.getElementById('filter-tier').value;
+      const role = document.getElementById('filter-role').value;
+      const rarity = document.getElementById('filter-rarity').value;
+
+      const filtered = ITEMS.filter(it => {
+        if (activeCls !== 'All' && it.cls !== activeCls) return false;
+        if (activeShapeFam !== 'All' && shapeFamilyOf(it.shape) !== activeShapeFam) return false;
+        if (tier !== 'All' && it.tier !== tier) return false;
+        if (role !== 'All' && it.role !== role) return false;
+        if (rarity !== 'All' && it.rarity !== rarity) return false;
+        if (q) {
+          const hay = [it.name, it.cls, it.role, it.shape, it.mode, it.status, it.desc, it.archetype, ...it.tags, ...it.flags].join(' ').toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      document.getElementById('catalog-count').textContent = `Showing ${filtered.length} / ${ITEMS.length} items`;
+      const grid = document.getElementById('catalog-grid');
+      grid.innerHTML = filtered.length === 0
+        ? `<div class="col-span-full bg-[var(--card)] border border-[var(--border)] rounded-xl p-8 text-center text-sm text-[var(--muted-foreground)]">No items match your filters.</div>`
+        : filtered.map(renderCard).join('');
+      grid.querySelectorAll('.item-card').forEach(btn => btn.addEventListener('click', () => openItemModal(btn.dataset.itemId)));
+    }
+
+    function renderTrees() {
+      const trees = TREE_META.filter(t => activeCls === 'All' || t.cls === activeCls);
+      const shownRecipes = trees.reduce((acc, t) => acc + RECIPES.filter(r => r.tree === t.key).length, 0);
+      document.getElementById('trees-summary').innerHTML = `Showing <strong>${shownRecipes}</strong> / ${RECIPES.length} orthogonal 4-way recipes across <strong>${trees.length}</strong> build path(s). Click any item chip to inspect details.`;
+
+      const container = document.getElementById('trees-container');
+      container.innerHTML = trees.map(t => {
+        const list = RECIPES.filter(r => r.tree === t.key);
+        const cc = CLASS_COLOR[t.cls];
+        return `
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="text-base font-bold">${t.title}</h2>
+                <p class="text-xs text-[var(--muted-foreground)]">${t.desc}</p>
+              </div>
+              <span class="px-2 py-0.5 rounded-md text-xs font-semibold border" style="${badgeStyle(cc)}">${list.length} recipes</span>
+            </div>
+            <div class="space-y-2">
+              ${list.map(r => `
+                <div class="rounded-lg border border-[var(--border)] bg-[var(--content)] p-2.5 flex flex-wrap items-center gap-2 text-xs">
+                  ${itemChip(r.a)}
+                  <span class="text-[var(--muted-foreground)] font-bold">+</span>
+                  ${itemChip(r.b)}
+                  <span class="text-[var(--muted-foreground)] font-bold">→</span>
+                  ${itemChip(r.result)}
+                  <span class="ml-auto text-[var(--muted-foreground)]">${ITEM_MAP[r.result].tier}</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+      container.querySelectorAll('.chip-btn').forEach(btn => btn.addEventListener('click', () => openItemModal(btn.dataset.itemId)));
+    }
+
+    function renderLabSelects() {
+      const selA = document.getElementById('lab-a');
+      const sorted = [...ITEMS].sort((a, b) => a.name.localeCompare(b.name));
+      selA.innerHTML = sorted.map(it => `<option value="${it.id}">${it.name} [${it.shape}] (${it.cls})</option>`).join('');
+      selA.value = 'meteor_spell';
+      updateLabB();
+    }
+
+    function updateLabB() {
+      const idA = document.getElementById('lab-a').value;
+      const onlyValid = document.getElementById('lab-only-valid').checked;
+      const selB = document.getElementById('lab-b');
+      const prevB = selB.value;
+
+      let pool;
+      if (onlyValid) {
+        const partnerIds = new Set();
+        RECIPES.forEach(r => {
+          if (r.a === idA) partnerIds.add(r.b);
+          if (r.b === idA) partnerIds.add(r.a);
+        });
+        pool = [...partnerIds].map(id => ITEM_MAP[id]).filter(Boolean);
+      } else {
+        pool = [...ITEMS].sort((a, b) => a.name.localeCompare(b.name));
+      }
+
+      if (pool.length === 0) {
+        selB.innerHTML = `<option value="">(Final Finisher — no merge partner)</option>`;
+      } else {
+        selB.innerHTML = pool.map(it => `<option value="${it.id}">${it.name} [${it.shape}] (${it.cls})</option>`).join('');
+        if (pool.some(it => it.id === prevB)) selB.value = prevB;
+      }
+      renderLabPreview();
+    }
+
+    function miniPreview(item) {
+      if (!item) return `<div class="text-xs text-[var(--muted-foreground)]">Select an item</div>`;
+      return `<div class="flex items-center gap-2.5 pt-1">
+        <div class="rounded border border-[var(--border)] bg-[var(--card)] p-1">${renderFootprintSVG(item, 12)}</div>
+        <div class="min-w-0 text-xs">
+          <div class="font-semibold truncate">${item.name}</div>
+          <div class="text-[var(--muted-foreground)]">${item.shape} (${item.cells.length}c) • ${item.price}G</div>
+        </div>
+      </div>`;
+    }
+
+    function renderLabPreview() {
+      const idA = document.getElementById('lab-a').value;
+      const idB = document.getElementById('lab-b').value;
+      const itemA = ITEM_MAP[idA];
+      const itemB = ITEM_MAP[idB];
+      document.getElementById('lab-a-preview').innerHTML = miniPreview(itemA);
+      document.getElementById('lab-b-preview').innerHTML = miniPreview(itemB);
+
+      const box = document.getElementById('lab-result');
+      const rec = itemA && itemB ? findRecipe(idA, idB) : null;
+      if (rec) {
+        const res = ITEM_MAP[rec.result];
+        const rc = RARITY_COLOR[res.rarity];
+        box.innerHTML = `
+          <div class="space-y-2">
+            <div class="text-xs font-semibold text-[var(--success)]">✓ Valid Orthogonal Merge!</div>
+            <div class="flex items-center gap-3">
+              <div class="rounded-lg border p-1.5" style="border-color:${rc}88; background:${rc}15">${renderFootprintSVG(res, 14)}</div>
+              <div class="min-w-0 space-y-0.5 text-xs">
+                <div class="font-bold text-sm truncate" style="color:${rc}">${res.name}</div>
+                <div class="text-[var(--muted-foreground)]">${res.cls} • <strong>${res.shape}</strong> (${res.cells.length}c)</div>
+                <div class="font-medium">${res.status !== 'None' ? res.status : res.mode}</div>
+              </div>
+            </div>
+            <button id="lab-inspect-btn" class="w-full py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] text-xs font-semibold">
+              Inspect Result Details
+            </button>
+          </div>
+        `;
+        document.getElementById('lab-inspect-btn').addEventListener('click', () => openItemModal(res.id));
+      } else {
+        box.innerHTML = `
+          <div class="text-center space-y-1 py-3">
+            <div class="text-xs font-semibold text-[var(--muted-foreground)]">No Matching Recipe</div>
+            <div class="text-xs text-[var(--muted-foreground)]">${itemB ? 'Try another partner or enable "Valid partners only".' : 'This item is a final Tier-2 Finisher.'}</div>
+          </div>
+        `;
+      }
+    }
+
+    function renderBuilds() {
+      const list = SAMPLE_BUILDS.filter(b => activeCls === 'All' || activeCls === 'Universal' || b.cls === activeCls);
+      const grid = document.getElementById('builds-grid');
+      grid.innerHTML = list.map(b => {
+        const cc = CLASS_COLOR[b.cls];
+        const totalCells = b.itemIds.reduce((sum, id) => sum + (ITEM_MAP[id] ? ITEM_MAP[id].cells.length : 0), 0);
+        return `
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <div class="space-y-1">
+                <div class="flex items-center gap-1.5">
+                  <span class="px-2 py-0.5 rounded text-xs font-semibold border" style="${badgeStyle(cc)}">${b.cls}</span>
+                  <h3 class="text-sm font-bold">${b.name}</h3>
+                </div>
+                <div class="text-xs text-[var(--muted-foreground)]">${b.focus}</div>
+              </div>
+              <span class="px-2 py-0.5 rounded-md text-xs font-semibold border border-[var(--border)] bg-[var(--content)] tabular-nums">
+                ${totalCells} cells • ${b.tier}
+              </span>
+            </div>
+            <div class="flex flex-wrap gap-1.5">${b.itemIds.map(itemChip).join('')}</div>
+            <p class="text-xs text-[var(--muted-foreground)]">${b.note}</p>
+          </div>
+        `;
+      }).join('');
+      grid.querySelectorAll('.chip-btn').forEach(btn => btn.addEventListener('click', () => openItemModal(btn.dataset.itemId)));
+    }
+
+    function openItemModal(id) {
+      const item = ITEM_MAP[id];
+      if (!item) return;
+      const rc = RARITY_COLOR[item.rarity];
+      const cc = CLASS_COLOR[item.cls];
+      const craftedFrom = RECIPES.filter(r => r.result === id);
+      const mergesInto = RECIPES.filter(r => r.a === id || r.b === id);
+
+      document.getElementById('modal-header').innerHTML = `
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="px-2 py-0.5 rounded-md text-xs font-semibold border" style="${badgeStyle(rc)}">${item.rarity}</span>
+          <span class="px-2 py-0.5 rounded-md text-xs font-medium border" style="${badgeStyle(cc)}">${item.cls}</span>
+          <span class="px-2 py-0.5 rounded-md text-xs border border-[var(--border)] bg-[var(--content)]">${item.shape} (${item.cells.length}c)</span>
+          <span class="px-2 py-0.5 rounded-md text-xs border border-[var(--border)] bg-[var(--content)] font-semibold">${item.price}G</span>
+        </div>
+        <h2 class="text-lg sm:text-xl font-bold">${item.name}</h2>
+      `;
+
+      const socketsHtml = item.sockets.length === 0
+        ? `<div class="text-xs text-[var(--muted-foreground)]">No adjacency sockets on this item.</div>`
+        : `<ul class="space-y-1 text-xs">
+            ${item.sockets.map(s => `<li class="flex items-center gap-2">
+              <span class="inline-block w-2.5 h-2.5 rounded-sm shrink-0" style="background:${SOCKET_COLOR[s.role]}"></span>
+              <span class="font-semibold">${s.role}</span>
+              <span class="text-[var(--muted-foreground)]">(${s.c >= 0 ? '+' : ''}${s.c}, ${s.r >= 0 ? '+' : ''}${s.r}): ${s.label}</span>
+            </li>`).join('')}
+          </ul>`;
+
+      const fromHtml = craftedFrom.length === 0
+        ? `<div class="text-xs text-[var(--muted-foreground)]">Base Shop item (available during Prep shop rolls).</div>`
+        : craftedFrom.map(r => `<div class="flex flex-wrap items-center gap-2 text-xs">${itemChip(r.a)} <span class="font-bold text-[var(--muted-foreground)]">+</span> ${itemChip(r.b)}</div>`).join('');
+
+      const intoHtml = mergesInto.length === 0
+        ? `<div class="text-xs text-[var(--muted-foreground)]">Final item (no further merges).</div>`
+        : `<div class="space-y-1.5">${mergesInto.map(r => {
+            const other = r.a === id ? r.b : r.a;
+            return `<div class="flex flex-wrap items-center gap-2 text-xs"><span class="text-[var(--muted-foreground)]">+</span> ${itemChip(other)} <span class="text-[var(--muted-foreground)] font-bold">→</span> ${itemChip(r.result)}</div>`;
+          }).join('')}</div>`;
+
+      document.getElementById('modal-body').innerHTML = `
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-center rounded-xl border border-[var(--border)] bg-[var(--content)] p-3.5">
+          <div class="flex items-center justify-center p-2">${renderFootprintSVG(item, 20)}</div>
+          <div class="sm:col-span-2 space-y-2 text-xs">
+            <p class="text-sm leading-relaxed">${item.desc}</p>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 font-mono tabular-nums">
+              <div><span class="text-[var(--muted-foreground)]">Role:</span> <strong>${item.role}</strong></div>
+              <div><span class="text-[var(--muted-foreground)]">Mode:</span> <strong>${item.mode}</strong></div>
+              <div><span class="text-[var(--muted-foreground)]">CD:</span> <strong>${item.cd}</strong></div>
+              <div><span class="text-[var(--muted-foreground)]">Acc:</span> <strong>${item.acc}</strong></div>
+              <div><span class="text-[var(--muted-foreground)]">DMG:</span> <strong>${item.dmg}</strong></div>
+              <div><span class="text-[var(--muted-foreground)]">Block:</span> <strong>${item.blk}</strong></div>
+            </div>
+            <div class="flex flex-wrap gap-1.5 pt-1">
+              ${item.tags.map(t => `<span class="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)]">#${t}</span>`).join('')}
+              ${item.flags.map(f => `<span class="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] text-[var(--primary)] font-semibold">${f}</span>`).join('')}
+            </div>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="rounded-xl border border-[var(--border)] bg-[var(--content)] p-3 space-y-2">
+            <div class="text-xs font-bold uppercase tracking-wide text-[var(--muted-foreground)]">Status Effect</div>
+            <div class="text-xs font-semibold text-[var(--primary)]">${item.status}</div>
+          </div>
+          <div class="rounded-xl border border-[var(--border)] bg-[var(--content)] p-3 space-y-2">
+            <div class="text-xs font-bold uppercase tracking-wide text-[var(--muted-foreground)]">Sockets (${item.sockets.length})</div>
+            ${socketsHtml}
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="rounded-xl border border-[var(--border)] bg-[var(--content)] p-3 space-y-2">
+            <div class="text-xs font-bold uppercase tracking-wide text-[var(--muted-foreground)]">Crafted From</div>
+            ${fromHtml}
+          </div>
+          <div class="rounded-xl border border-[var(--border)] bg-[var(--content)] p-3 space-y-2">
+            <div class="text-xs font-bold uppercase tracking-wide text-[var(--muted-foreground)]">Merges Into</div>
+            ${intoHtml}
+          </div>
+        </div>
+      `;
+
+      const modal = document.getElementById('item-modal');
+      modal.classList.remove('hidden');
+      modal.querySelectorAll('.chip-btn').forEach(btn => btn.addEventListener('click', () => openItemModal(btn.dataset.itemId)));
+    }
+
+    function setTab(name) {
+      activeTab = name;
+      ['catalog', 'trees', 'lab'].forEach(t => document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== name));
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const active = btn.dataset.tab === name;
+        btn.style.background = active ? 'var(--primary)' : 'var(--card)';
+        btn.style.color = active ? 'var(--primary-foreground)' : 'var(--foreground)';
+        btn.style.borderColor = active ? 'var(--primary)' : 'var(--border)';
+      });
+    }
+
+    function setClassFilter(cls) {
+      activeCls = cls;
+      document.querySelectorAll('.cls-pill').forEach(btn => {
+        const active = btn.dataset.cls === cls;
+        btn.style.background = active ? 'var(--primary)' : 'var(--card)';
+        btn.style.color = active ? 'var(--primary-foreground)' : 'var(--foreground)';
+        btn.style.borderColor = active ? 'var(--primary)' : 'var(--border)';
+      });
+      renderCatalog();
+      renderTrees();
+      renderBuilds();
+    }
+
+    // Bind events
+    document.querySelectorAll('.tab-btn').forEach(btn => btn.addEventListener('click', () => setTab(btn.dataset.tab)));
+    document.querySelectorAll('.cls-pill').forEach(btn => btn.addEventListener('click', () => setClassFilter(btn.dataset.cls)));
+    document.getElementById('filter-shape').addEventListener('change', (e) => {
+      activeShapeFam = e.target.value;
+      renderShapePills();
+      renderCatalog();
+    });
+    ['search-input', 'filter-tier', 'filter-role', 'filter-rarity'].forEach(id => {
+      document.getElementById(id).addEventListener('input', renderCatalog);
+      document.getElementById(id).addEventListener('change', renderCatalog);
+    });
+    document.getElementById('reset-filters').addEventListener('click', () => {
+      document.getElementById('search-input').value = '';
+      document.getElementById('filter-shape').value = 'All';
+      document.getElementById('filter-tier').value = 'All';
+      document.getElementById('filter-role').value = 'All';
+      document.getElementById('filter-rarity').value = 'All';
+      activeShapeFam = 'All';
+      renderShapePills();
+      setClassFilter('All');
+    });
+
+    document.getElementById('lab-a').addEventListener('change', updateLabB);
+    document.getElementById('lab-only-valid').addEventListener('change', updateLabB);
+    document.getElementById('lab-b').addEventListener('change', renderLabPreview);
+
+    document.getElementById('modal-close').addEventListener('click', () => document.getElementById('item-modal').classList.add('hidden'));
+    document.getElementById('item-modal').addEventListener('click', e => {
+      if (e.target.id === 'item-modal') document.getElementById('item-modal').classList.add('hidden');
+    });
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') document.getElementById('item-modal').classList.add('hidden');
+    });
+
+    // Init
+    updateKPIs();
+    renderShapePills();
+    setTab('catalog');
+    setClassFilter('All');
+    renderLabSelects();
+  </script>
+</body>
+</html>

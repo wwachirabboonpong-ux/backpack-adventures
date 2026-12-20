@@ -15,6 +15,7 @@ local UITheme = require(Shared.UI.UITheme)
 local Colors = UITheme.Colors
 
 export type AdventureCallbacks = {
+	openPrep: () -> (),
 	emit: (action: string, arg: any?) -> (),
 	appendChat: (sender: string, text: string) -> (),
 	getChatText: () -> string,
@@ -255,7 +256,7 @@ function LobbyAdventureTab.Render(container: Frame, state: { [string]: any }, cb
 
 	-- Heroic Bottom Action Row (preserving ChapterBanner.StartRunBtn path!)
 	local isPractice = profile.energy < 5
-	local startText = if isPractice then "PRACTICE\n0 EN" else "START\n5 EN"
+	local startText = if isPractice then "PREP PRACTICE" else "STAGE PREP"
 	local actionRow = Instance.new("Frame")
 	actionRow.Name = "ChapterBanner"
 	actionRow.Position = UDim2.fromOffset(0, 410)
@@ -278,7 +279,7 @@ function LobbyAdventureTab.Render(container: Frame, state: { [string]: any }, cb
 		if isPractice then "AccentPurple" else "PrimaryGold",
 		13,
 		function()
-			cb.emit("StartRun", 1)
+			cb.openPrep()
 		end,
 		9
 	)

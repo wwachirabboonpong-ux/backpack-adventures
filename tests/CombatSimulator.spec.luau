@@ -53,7 +53,7 @@ local function makeStandardItems()
 	return {
 		{
 			uid = "p1",
-			configId = "wooden_sword",
+			configId = "training_blade",
 			gridCol = 3,
 			gridRow = 2,
 			rotation = 0,
@@ -63,7 +63,7 @@ local function makeStandardItems()
 		},
 		{
 			uid = "p2",
-			configId = "buckler",
+			configId = "oak_buckler",
 			gridCol = 2,
 			gridRow = 2,
 			rotation = 0,
@@ -73,7 +73,7 @@ local function makeStandardItems()
 		},
 		{
 			uid = "p3",
-			configId = "whetstone",
+			configId = "iron_whetstone",
 			gridCol = 3,
 			gridRow = 4,
 			rotation = 0,
@@ -83,7 +83,7 @@ local function makeStandardItems()
 		},
 		{
 			uid = "p4",
-			configId = "thorns_armor",
+			configId = "spiked_hauberk",
 			gridCol = 4,
 			gridRow = 4,
 			rotation = 0,
@@ -93,7 +93,7 @@ local function makeStandardItems()
 		},
 		{
 			uid = "p5",
-			configId = "swift_gem",
+			configId = "quick_crystal",
 			gridCol = 5,
 			gridRow = 3,
 			rotation = 0,
@@ -177,7 +177,7 @@ local pTank = BoardCompiler.compile({
 	items = {
 		{
 			uid = "st1",
-			configId = "apprentice_staff",
+			configId = "training_staff",
 			gridCol = 3,
 			gridRow = 2,
 			rotation = 0,
@@ -196,7 +196,7 @@ local eTank = BoardCompiler.compile({
 	items = {
 		{
 			uid = "st2",
-			configId = "wooden_sword",
+			configId = "training_blade",
 			gridCol = 3,
 			gridRow = 2,
 			rotation = 0,
@@ -231,7 +231,7 @@ local pLethal = BoardCompiler.compile({
 	items = {
 		{
 			uid = "s1",
-			configId = "wooden_sword",
+			configId = "training_blade",
 			gridCol = 3,
 			gridRow = 2,
 			rotation = 0,
@@ -259,7 +259,7 @@ local eBurst = BoardCompiler.compile({
 	items = {
 		{
 			uid = "ax1",
-			configId = "battle_axe",
+			configId = "war_cleaver",
 			gridCol = 1,
 			gridRow = 1,
 			rotation = 0,
@@ -293,7 +293,7 @@ local pFast = BoardCompiler.compile({
 	items = {
 		{
 			uid = "f1",
-			configId = "wooden_sword",
+			configId = "training_blade",
 			gridCol = 2,
 			gridRow = 2,
 			rotation = 0,
@@ -303,7 +303,7 @@ local pFast = BoardCompiler.compile({
 		},
 		{
 			uid = "f2",
-			configId = "hunter_bow",
+			configId = "short_bow",
 			gridCol = 4,
 			gridRow = 2,
 			rotation = 0,
@@ -313,7 +313,7 @@ local pFast = BoardCompiler.compile({
 		},
 		{
 			uid = "f3",
-			configId = "battle_axe",
+			configId = "war_cleaver",
 			gridCol = 1,
 			gridRow = 1,
 			rotation = 0,

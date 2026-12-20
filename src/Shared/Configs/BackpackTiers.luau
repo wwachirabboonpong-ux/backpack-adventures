@@ -1,6 +1,6 @@
 --!strict
 -- Pure-Luau backpack tier definitions (8x6 base grid).
--- Masks form strict supersets: Base (24) c Rare (32) c Epic (38) c Legendary (48).
+-- Nested masks preserve all cells from legacy Rare saves.
 
 local ItemSchema = require("../Types/ItemSchema")
 local Constants = require("../Constants")
@@ -39,14 +39,9 @@ local baseMask, baseCount = buildMask(function(col, row)
 	return row >= 2 and row <= 5 and col >= 2 and col <= 7
 end)
 
--- Rare (32 cells): rows 2..5, cols 1..8 (4x8 full width)
-local rareMask, rareCount = buildMask(function(_col, row)
-	return row >= 2 and row <= 5
-end)
-
--- Epic (38 cells): Rare (32) + top row cols 2..7 (6)
-local epicMask, epicCount = buildMask(function(col, row)
-	return (row >= 2 and row <= 5) or (row == 1 and col >= 2 and col <= 7)
+-- Keep the old four full rows, then add two centered slots above and below.
+local rareMask, rareCount = buildMask(function(col, row)
+	return (row >= 2 and row <= 5) or col == 4 or col == 5
 end)
 
 -- Legendary (48 cells): full 8x6 grid
@@ -64,24 +59,25 @@ local TIERS: { [BackpackTierId]: BackpackTierDef } = {
 	Rare = table.freeze({
 		id = "Rare" :: BackpackTierId,
 		unlockedCount = rareCount,
-		unlockCostLabel = "3,500 Gems",
+		unlockCostLabel = "1,500 Coins",
 		mask = rareMask,
-	}),
-	Epic = table.freeze({
-		id = "Epic" :: BackpackTierId,
-		unlockedCount = epicCount,
-		unlockCostLabel = "7,000 Gems",
-		mask = epicMask,
 	}),
 	Legendary = table.freeze({
 		id = "Legendary" :: BackpackTierId,
 		unlockedCount = legendaryCount,
-		unlockCostLabel = "399 R$",
+		unlockCostLabel = "900 Gems",
 		mask = legendaryMask,
 	}),
 }
 
 local BackpackTiers = {}
+-- Only for trusted persisted data. New requests must match the current catalog.
+function BackpackTiers.fromSave(value: any): BackpackTierId
+	if value == "Epic" or value == "Legendary" then
+		return "Legendary"
+	end
+	return if value == "Rare" then "Rare" else "Base"
+end
 
 function BackpackTiers.getTier(tierId: BackpackTierId): BackpackTierDef
 	local def = TIERS[tierId]
@@ -98,7 +94,7 @@ function BackpackTiers.isCellUnlocked(tierId: BackpackTierId, col: number, row: 
 end
 
 function BackpackTiers.getAllTierIds(): { BackpackTierId }
-	return { "Base", "Rare", "Epic", "Legendary" }
+	return { "Base", "Rare", "Legendary" }
 end
 
 return table.freeze(BackpackTiers)

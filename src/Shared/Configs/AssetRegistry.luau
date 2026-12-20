@@ -27,39 +27,11 @@ local NINE_SLICE = table.freeze({
 	ButtonSliceCenter = table.freeze({ 6, 6, 18, 18 }),
 })
 
--- All 30 ItemCatalog IDs (10 Starter + 8 Base Shop + 12 Merged)
-local ITEMS: { [string]: SpriteEntry } = table.freeze({
-	wooden_sword = emptySprite(),
-	whetstone = emptySprite(),
-	apprentice_staff = emptySprite(),
-	energy_bolt = emptySprite(),
-	buckler = emptySprite(),
-	hunter_bow = emptySprite(),
-	quiver = emptySprite(),
-	swift_gem = emptySprite(),
-	battle_axe = emptySprite(),
-	thorns_armor = emptySprite(),
-	club = emptySprite(),
-	iron_fang = emptySprite(),
-	fire_scroll = emptySprite(),
-	venom_vial = emptySprite(),
-	leather_vest = emptySprite(),
-	health_potion = emptySprite(),
-	frost_shard = emptySprite(),
-	steel_dagger = emptySprite(),
-	spiked_club = emptySprite(),
-	tempered_blade = emptySprite(),
-	flame_staff = emptySprite(),
-	arcane_barrage = emptySprite(),
-	spiked_buckler = emptySprite(),
-	frost_bow = emptySprite(),
-	venom_quiver = emptySprite(),
-	venom_dagger = emptySprite(),
-	vampiric_axe = emptySprite(),
-	plated_vest = emptySprite(),
-	chrono_gem = emptySprite(),
-	runed_thorns = emptySprite(),
-}) :: any
+local ITEMS: { [string]: SpriteEntry } = {}
+for _, id in require("./ItemCatalog").Order do
+	ITEMS[id] = emptySprite()
+end
+table.freeze(ITEMS)
 
 local BACKPACKS = table.freeze({
 	Base = "",

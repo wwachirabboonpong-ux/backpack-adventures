@@ -27,8 +27,7 @@ export type RunRewardDelta = {
 local TIER_RANK: { [string]: number } = table.freeze({
 	Base = 1,
 	Rare = 2,
-	Epic = 3,
-	Legendary = 4,
+	Legendary = 3,
 })
 
 local HandoffSecurity = {
@@ -61,7 +60,7 @@ function HandoffSecurity.isTierAllowed(requestedTier: string, unlockedTier: stri
 	if isStudio then
 		return true
 	end
-	local unlockedRank = TIER_RANK[unlockedTier] or 1
+	local unlockedRank = TIER_RANK[if unlockedTier == "Epic" then "Legendary" else unlockedTier] or 1
 	return reqRank <= unlockedRank
 end
 
@@ -117,6 +116,48 @@ function HandoffSecurity.computeRunRewards(
 		gemsSpent = safeSpent,
 		energyRefund = refund,
 	}
+end
+
+function HandoffSecurity.restoreUidCounter(run: ProfileTypes.ActiveRunState): number
+	-- Older checkpoints only have the surviving items. Never reuse a live UID.
+	local counter = run.nextUidCounter or 0
+	for _, item in run.items or {} do
+		local suffix = string.match(item.uid, "^it_(%d+)$")
+		counter = math.max(counter, tonumber(suffix) or 0)
+	end
+	return counter
+end
+
+function HandoffSecurity.recoveryDelta(run: ProfileTypes.ActiveRunState): RunRewardDelta
+	-- Missing mode on legacy checkpoints is not proof of a paid entry.
+	local practice = run.isPractice ~= false
+	if run.pendingOutcome then
+		return HandoffSecurity.computeRunRewards(run.pendingOutcome, run.round, practice, run.reviveGemsSpent or 0)
+	end
+	return {
+		coins = 0,
+		gems = 0,
+		enhanceStones = 0,
+		bestChapter = 0,
+		bestRound = 0,
+		energyRefund = if run.round == 1 and not practice then StaminaMath.QUIT_R1_REFUND else 0,
+		gemsSpent = run.reviveGemsSpent or 0,
+	}
+end
+
+function HandoffSecurity.pruneInbox(existing: any, handled: { [string]: boolean }): { any }?
+	if typeof(existing) ~= "table" then
+		return nil
+	end
+	local remaining = {}
+	for i = 1, #existing do
+		local entry = existing[i]
+		if typeof(entry) ~= "table" or typeof(entry.matchId) ~= "string" or not handled[entry.matchId] then
+			table.insert(remaining, entry)
+		end
+	end
+	-- Returning nil would cancel UpdateAsync, leaving the old inbox intact.
+	return remaining
 end
 
 function HandoffSecurity.applyMatchRewardTransactional(
@@ -191,7 +232,7 @@ function HandoffSecurity.buildClassArenaLoadout(heroClass: string, upgraded: boo
 		return {
 			{
 				uid = prefix .. "_bow",
-				configId = if upgraded then "frost_bow" else "hunter_bow",
+				configId = if upgraded then "frost_longbow" else "short_bow",
 				gridCol = 2,
 				gridRow = 2,
 				rotation = 0,
@@ -201,7 +242,7 @@ function HandoffSecurity.buildClassArenaLoadout(heroClass: string, upgraded: boo
 			},
 			{
 				uid = prefix .. "_qv",
-				configId = if upgraded then "venom_quiver" else "quiver",
+				configId = if upgraded then "venom_quiver" else "leather_quiver",
 				gridCol = 4,
 				gridRow = 2,
 				rotation = 0,
@@ -211,8 +252,8 @@ function HandoffSecurity.buildClassArenaLoadout(heroClass: string, upgraded: boo
 			},
 			{
 				uid = prefix .. "_sg",
-				configId = if upgraded then "chrono_gem" else "swift_gem",
-				gridCol = 3,
+				configId = if upgraded then "chrono_prism" else "quick_crystal",
+				gridCol = 5,
 				gridRow = 4,
 				rotation = 0,
 				actualPaidPrice = 3,
@@ -224,7 +265,7 @@ function HandoffSecurity.buildClassArenaLoadout(heroClass: string, upgraded: boo
 		return {
 			{
 				uid = prefix .. "_st",
-				configId = if upgraded then "flame_staff" else "apprentice_staff",
+				configId = if upgraded then "flame_scepter" else "training_staff",
 				gridCol = 2,
 				gridRow = 2,
 				rotation = 0,
@@ -234,8 +275,8 @@ function HandoffSecurity.buildClassArenaLoadout(heroClass: string, upgraded: boo
 			},
 			{
 				uid = prefix .. "_eb",
-				configId = if upgraded then "arcane_barrage" else "energy_bolt",
-				gridCol = 4,
+				configId = if upgraded then "arcane_barrage" else "arcane_bolt",
+				gridCol = 3,
 				gridRow = 2,
 				rotation = 0,
 				actualPaidPrice = 4,
@@ -244,8 +285,8 @@ function HandoffSecurity.buildClassArenaLoadout(heroClass: string, upgraded: boo
 			},
 			{
 				uid = prefix .. "_sc",
-				configId = if upgraded then "chrono_gem" else "fire_scroll",
-				gridCol = 3,
+				configId = if upgraded then "chrono_prism" else "fire_scroll",
+				gridCol = 4,
 				gridRow = 4,
 				rotation = 0,
 				actualPaidPrice = 3,
@@ -257,8 +298,8 @@ function HandoffSecurity.buildClassArenaLoadout(heroClass: string, upgraded: boo
 	return {
 		{
 			uid = prefix .. "_sw",
-			configId = if upgraded then "tempered_blade" else "wooden_sword",
-			gridCol = 2,
+			configId = if upgraded then "tempered_longsword" else "training_blade",
+			gridCol = 3,
 			gridRow = 2,
 			rotation = 0,
 			actualPaidPrice = 4,
@@ -267,8 +308,8 @@ function HandoffSecurity.buildClassArenaLoadout(heroClass: string, upgraded: boo
 		},
 		{
 			uid = prefix .. "_bk",
-			configId = if upgraded then "spiked_buckler" else "buckler",
-			gridCol = 4,
+			configId = if upgraded then "spiked_targe" else "oak_buckler",
+			gridCol = 5,
 			gridRow = 2,
 			rotation = 0,
 			actualPaidPrice = 4,
@@ -277,7 +318,7 @@ function HandoffSecurity.buildClassArenaLoadout(heroClass: string, upgraded: boo
 		},
 		{
 			uid = prefix .. "_wh",
-			configId = "whetstone",
+			configId = "iron_whetstone",
 			gridCol = 2,
 			gridRow = 4,
 			rotation = 0,

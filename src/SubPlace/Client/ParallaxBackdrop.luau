@@ -32,6 +32,7 @@ local function makeLayerStrip(
 	strip.Position = UDim2.fromOffset(0, y)
 	strip.Size = UDim2.fromOffset(width, h)
 	strip.BackgroundColor3 = color
+	strip.BackgroundTransparency = 0.87
 	strip.BorderSizePixel = 0
 	strip.ZIndex = z
 	strip.Parent = parent
@@ -46,6 +47,7 @@ local function makeLayerStrip(
 		pillar.BackgroundTransparency = 0.55
 		pillar.BorderSizePixel = 0
 		pillar.ZIndex = z
+		pillar.BackgroundTransparency = 0.84
 		pillar.Parent = strip
 	end
 

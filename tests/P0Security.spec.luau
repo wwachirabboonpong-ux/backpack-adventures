@@ -95,7 +95,7 @@ local r1Cfg = Chapter1Config.getRound(1)
 local starterItems = {
 	{
 		uid = "it_1",
-		configId = "wooden_sword",
+		configId = "training_blade",
 		gridCol = 3,
 		gridRow = 2,
 		rotation = 0,
@@ -251,21 +251,21 @@ expect(abOk and p.energy == enBefore + 3, "Energy refund applied on retry save s
 
 local warProf = ProfileMigrations.createDefaultProfile(4000)
 local warItems, warTier = HandoffSecurity.buildArenaLoadoutForProfile(warProf, "w")
-expect(warTier == "Base" and warItems[1].configId == "wooden_sword", "Starter Warrior gets wooden_sword in Base")
+expect(warTier == "Base" and warItems[1].configId == "training_blade", "Starter Warrior gets training_blade in Base")
 warProf.gearSlotLevels.Weapon = 8
 local warUpItems, _ = HandoffSecurity.buildArenaLoadoutForProfile(warProf, "wu")
-expect(warUpItems[1].configId == "tempered_blade", "Upgraded Warrior gets tempered_blade")
+expect(warUpItems[1].configId == "tempered_longsword", "Upgraded Warrior gets tempered_longsword")
 
 local ranProf = ProfileMigrations.createDefaultProfile(4000)
 ranProf.presets[1].heroId = "scout"
 ranProf.unlockedBackpackTiers.Ranger = "Rare"
 local ranItems, ranTier = HandoffSecurity.buildArenaLoadoutForProfile(ranProf, "r")
-expect(ranTier == "Rare" and ranItems[1].configId == "hunter_bow", "Ranger gets hunter_bow in Rare tier")
+expect(ranTier == "Rare" and ranItems[1].configId == "short_bow", "Ranger gets short_bow in Rare tier")
 
 local wizProf = ProfileMigrations.createDefaultProfile(4000)
 wizProf.presets[1].heroId = "apprentice"
 local wizItems, _ = HandoffSecurity.buildArenaLoadoutForProfile(wizProf, "z")
-expect(wizItems[1].configId == "apprentice_staff", "Wizard gets apprentice_staff")
+expect(wizItems[1].configId == "training_staff", "Wizard gets training_staff")
 
 expect(#Phase5Catalog.RushEvents == 5, "5 Rush events (arena, tower, blessing, chapter, pet)")
 

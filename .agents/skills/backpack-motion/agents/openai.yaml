@@ -1,0 +1,4 @@
+interface:
+  display_name: "Backpack Motion"
+  short_description: "Compare Shop and Fight motion with gameplay footage"
+  default_prompt: "Use $backpack-motion to compare both transitions with gameplay ref and test the result."

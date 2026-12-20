@@ -26,6 +26,7 @@ export type EffectiveItemStats = {
 	bonusHastePct: number,
 	bonusDmgPct: number,
 	bonusCritPct: number,
+	bonusBlockPct: number,
 	speedMult: number,
 	effectiveCooldownSec: number,
 	effectiveDamageCoeff: number,
@@ -62,6 +63,7 @@ local function makeEmptyStats(uid: string): EffectiveItemStats
 		bonusHastePct = 0,
 		bonusDmgPct = 0,
 		bonusCritPct = 0,
+		bonusBlockPct = 0,
 		speedMult = 1,
 		effectiveCooldownSec = 0,
 		effectiveDamageCoeff = 0,
@@ -200,7 +202,11 @@ function SynergySolver.solve(
 					if occUid ~= nil and occUid ~= item.uid then
 						local targetItem = itemByUid[occUid]
 						local targetConfig = if targetItem ~= nil then configs[targetItem.configId] else nil
-						if targetConfig ~= nil and hasMatchingTag(targetConfig.tags, socketDef.requiredTags) then
+						if
+							targetConfig ~= nil
+							and hasMatchingTag(targetConfig.tags, socketDef.requiredTags)
+							and (socketDef.role ~= "ActivateTarget" or targetConfig.mode == "TriggeredOnly")
+						then
 							isActive = true
 							targetUid = occUid
 						end
@@ -223,6 +229,8 @@ function SynergySolver.solve(
 					targetStats.activeIncomingLinks += 1
 					activeSocketCount += 1
 
+					local recipient = if socketDef.role == "BuffTarget" then targetStats else sourceStats
+					recipient.bonusBlockPct += socketDef.bonusBlockPct or 0
 					if socketDef.role == "BuffSelf" or socketDef.role == "ListenHit" then
 						applyBonuses(
 							sourceStats,
@@ -239,12 +247,9 @@ function SynergySolver.solve(
 						)
 					elseif socketDef.role == "ActivateTarget" then
 						targetStats.activatedBySocket = true
-						applyBonuses(
-							targetStats,
-							socketDef.bonusHastePct,
-							socketDef.bonusDmgPct,
-							socketDef.bonusCritPct
-						)
+						-- Trigger-only spells have no clock. Haste advances their casting source.
+						sourceStats.bonusHastePct += socketDef.bonusHastePct or 0
+						applyBonuses(targetStats, nil, socketDef.bonusDmgPct, socketDef.bonusCritPct)
 					end
 				end
 			end
@@ -266,6 +271,7 @@ function SynergySolver.solve(
 			stats.hasGreenBuff = stats.bonusHastePct > 0
 				or stats.bonusDmgPct > 0
 				or stats.bonusCritPct > 0
+				or stats.bonusBlockPct > 0
 				or stats.activatedBySocket
 		end
 	end
