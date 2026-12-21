@@ -908,10 +908,11 @@ function RunSessionService.RequestBattle(
 		end
 		session.phoenixArmed = false
 
+		local enemyStats = Chapter1Config.enemyStats(roundSnapshot, playerStats.totalAtk)
 		local enemyState = BoardCompiler.compile({
 			id = roundCfg.enemyName,
 			isPlayer = false,
-			stats = roundCfg.stats,
+			stats = enemyStats,
 			items = roundCfg.enemyItems,
 			configs = ItemCatalog.ById,
 			tierId = "Legendary",
@@ -1002,12 +1003,12 @@ function RunSessionService.RequestBattle(
 			playerName = player.Name,
 			enemyName = roundCfg.enemyName,
 			playerStats = playerStats,
-			enemyStats = roundCfg.stats,
+			enemyStats = enemyStats,
 			playerCP = playerState.cp,
 			enemyCP = enemyState.cp,
 			enemyItems = roundCfg.enemyItems,
 			playerItems = preMergeItems,
-			maxTicks = Constants.ROUND_TIMER_TICKS,
+			maxTicks = Constants.ADVENTURE_TIMER_TICKS,
 			round = roundSnapshot,
 		}
 

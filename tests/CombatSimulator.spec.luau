@@ -379,4 +379,44 @@ check(
 	"SurviveToWin must win at tick 600"
 )
 
+-- Adventure counts a KO on tick 700, but a surviving enemy always wins.
+local function deadline(trigger: number?, enemyHp: number)
+	local player = BoardCompiler.compile({
+		id = "P",
+		isPlayer = true,
+		stats = makeBaseStats(2000, 140, 0),
+		items = if trigger then { makeStandardItems()[1] } else {},
+		configs = StarterItems.ById,
+		tierId = "Base",
+	})
+	if trigger then
+		local attack = player.items[1]
+		attack.mode = "TimedOnce"
+		attack.triggerTick = trigger
+		attack.damageCoeff = 10
+		attack.alwaysHits = true
+	end
+	local enemy = BoardCompiler.compile({
+		id = "E",
+		isPlayer = false,
+		stats = makeBaseStats(2000, 10, 0),
+		items = {},
+		configs = StarterItems.ById,
+		tierId = "Legendary",
+		isEnemyGrid = true,
+	})
+	enemy.hp = enemyHp
+	local out = CombatSimulator.simulate(player, enemy, { seed = 42, timeoutPolicy = "DefeatAt35s", recordLog = true })
+	local replay = EventLogCodec.decode(out.replayBuffer :: buffer)
+	check(
+		replay.endTick == 700 and replay.endReason == out.result.endReason and replay.winner == out.result.winner,
+		"35s replay roundtrip"
+	)
+	return out.result
+end
+local idle = deadline(nil, 2000)
+check(idle.winner == "Enemy" and idle.endReason == "TimeoutLoss", "Idle player loses at 35s")
+check(deadline(701, 1).winner == "Enemy", "No overtime or HP comparison at 35s")
+check(deadline(700, 1).winner == "Player", "A last-tick KO still wins")
+
 print(string.format("[CombatSimulator.spec] ALL %d CHECKS PASSED", passed))

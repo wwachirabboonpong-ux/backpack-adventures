@@ -1,7 +1,7 @@
 --!strict
 -- Exported types for deterministic integer-tick Combat Engine (v3.5).
 
-export type TimeoutPolicy = "SurviveToWin" | "CompareHPPercent" | "SuddenDeathTo60s"
+export type TimeoutPolicy = "DefeatAt35s" | "SurviveToWin" | "CompareHPPercent" | "SuddenDeathTo60s"
 
 export type StatusKey =
 	"Poison"
@@ -106,7 +106,7 @@ export type CombatantState = {
 export type CombatResult = {
 	winner: "Player" | "Enemy",
 	endTick: number,
-	endReason: "KO" | "SurviveToWin" | "CompareHPPercent" | "HardCap",
+	endReason: "KO" | "SurviveToWin" | "CompareHPPercent" | "HardCap" | "TimeoutLoss",
 	playerHpRemaining: number,
 	enemyHpRemaining: number,
 	berserkEntered: boolean,

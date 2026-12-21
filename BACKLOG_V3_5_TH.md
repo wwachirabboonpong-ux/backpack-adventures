@@ -1,5 +1,15 @@
 # Backpack Adventures — งานค้างตาม Master Plan v3.5
 
+## จุดบันทึกล่าสุด · Adventure 35 วินาที
+
+รับผลทดสอบรอบนี้แล้ว ทุกด่านรวม R9 ต้อง KO ภายใน 700 Ticks ถ้าหมดเวลาเสีย 1 Heart ไม่มีต่อเวลา ทดสอบ 9 Build × 3 ขนาดกระเป๋า × 100 รอบต่อกลุ่ม บอตเดิมผ่าน 1,753/2,700 รอบ และ Adaptive Bot ผ่าน 1,964/2,700 รอบ
+
+**งาน Balance ที่พักไว้คือสาย Spike** ตรวจ Hollow-O Juggernaut Spike แยกตามขนาดกระเป๋าและสาเหตุแพ้ที่ R9 กับ R12 ก่อนตัดสินใจปรับไอเทม รอบนี้ยังไม่เปลี่ยน Balance ไอเทม
+
+[ผล Adaptive Bot](reports/Adaptive35Groups.csv) · [ผล Bot เดิม](reports/Control35Groups.csv) · [สรุปรายด่าน](reports/Adaptive35Stages.csv)
+
+## บันทึกก่อนหน้า
+
 บันทึกเมื่อ 20 ธันวาคม 2026 หลัง Sprint 1 และการปรับ Motion v2
 
 อ้างอิง [Master Plan v3.5](overgeared_roblox_master_plan_obsidian.md) และ [กติกาโปรเจกต์](AGENTS.md) การแบ่ง Sprint 2–5 ด้านล่างเป็นลำดับงานที่เสนอ ส่วน Phase 5–6 เป็นหมวดหลังเปิดเกมตามแผนหลัก
@@ -18,7 +28,7 @@
 ## Sprint 2 — ภาพและโมชั่น
 
 - [ ] เทียบ Shop, Fight และหน้าผล Win/Lose กับ Gameplay Reference ทั้งจอมือถือและเดสก์ท็อป
-- [ ] ทำ Pixel Art ต้นฉบับสำหรับไอเทม 30 ชิ้น กระเป๋า 24/32/38/48 ช่อง และกรอบ UI แล้วเชื่อม AssetRegistry
+- [ ] ทำ Pixel Art ต้นฉบับสำหรับชุดไอเทม Deck 96 ชิ้น, กระเป๋า 3 ขนาด (24/36/48 ช่อง) และกรอบ UI แล้วเชื่อม AssetRegistry
 - [ ] ทำสไปรต์ฮีโร่ ศัตรู และสัตว์เลี้ยง พร้อม Idle, Attack, Hit และ Death
 - [ ] เก็บรายละเอียดฉาก Parallax และเอฟเฟกต์ Merge, Critical, Block, Heal และ Damage
 - [ ] ตรวจ Shop → Fight → Next Round ซ้ำหลายรอบ กระเป๋าและไอเทมต้องเลื่อนตรงกัน ไม่มีภาพกระโดด ตัวเลขค้าง หรืออินพุตค้างหลังกลับร้าน

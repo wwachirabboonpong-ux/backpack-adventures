@@ -105,7 +105,6 @@ updated: 2026-12-20
 * **สถานะช่องใน `GridMath.luau`:** แยกชัดเจนเป็น `Unlocked` กับ `Locked_BackpackTier` โดยวาด Pixel Art กรอบกระเป๋าแยก 3 ขนาด:
   * **Base (Starter):** `24 ช่อง` (ฟรี)
   * **Rare Backpack:** `36 ช่อง` (`3,500 Gems`)
-  * **Epic Backpack:** `38 ช่อง` (`7,000 Gems`)
   * **Legendary Backpack:** `48 ช่อง` เต็ม $8 \times 6$ + ช่องเสริมพลังประจำคลาส (Robux Gamepass)
 * **การแมป Permanent Gear 6 ช่องเข้ากระเป๋า:** เมื่อเริ่มรอบ Gear ทั้ง 6 ช่องถูกแปลงเป็น `InRunItemInstance` ที่มี Flag `IsPermanentGear = true` (ห้ามใช้เป็นวัตถุดิบ Merge ผิดสูตร, ขายออกจากรอบได้ `+1G` โดยไม่หายจากบัญชี) โดยระดับ `Grade` ของ Gear จะกำหนด **`ActiveSkill.Tier`** (`Epic = Tier 1`, `Epic+1/+2 = Tier 2–3`, `Legendary = Tier 4–5`, `Mythic = Tier 6` ปลดล็อกโบนัสเช่น `Skill DMG is doubled`)
 
@@ -192,17 +191,40 @@ $$\text{InitialBlock} = \text{TrainingBlock} + \text{GearBlock} + \text{StartOfB
 $$\text{CP} = \text{round}\left(0.45 \cdot \text{MaxHP} + 2.8 \cdot \text{TotalATK} + 0.60 \cdot \text{InitialBlock}\right) \times \left(1 + \text{SkillTierBonus}\right)$$
 
 ### 5.2 สูตรสเกลพลังมอนสเตอร์ และ Meta Upgrade Curves
-* **Enemy Scaling (Chapter $C$, Round $R$):**
-  $$\text{EnemyPower}(C, R) = \text{Base} \times (1.38)^{C - 1} \times (1 + 0.14 \cdot (R - 1)) \times M_{\text{boss}}$$
-  โดย $M_{\text{boss}} = 1.0$ (ทั่วไป), `1.55` (Mini-Boss Round 6), `2.35` (Chapter Boss Round 12) และ `ChaptersConfig` ระบุ `EnemyGrid (6×5)`, `StageModifiers[]`, `BossTraits[]`
+* **Chapter 1 · Monster Balance Lab** ใช้ `src/Shared/Configs/MonsterBalance.luau` เป็นตารางรายด่านแทนตัวคูณร่วมเดิมของ Chapter 1 ค่าอื่นของ Chapter ที่ยังไม่เปิดเป็นข้อเสนอเดิมเท่านั้น
+  - HP คุมระยะเวลายืนของมอน ATK คุมแรงกดดันและยังใช้กับ Block ที่ไอเทมสร้างตามสูตรเดิม ส่วน Initial Block กำหนดแยกและคงค่าก่อนปรับ
+  - Defense ปรับเฉพาะ Damage Reduction ของการโจมตีตรงตาม Patch 1.34 ใช้ ATK จาก Loadout ที่เซิร์ฟเวอร์ยืนยันก่อนเริ่ม Run เป็นตัวแทนระดับอัปเกรด กำหนด `gap = clamp(1 - ATK / recommendedAtk, 0, 1)` และ `DR = min(0.75, baseDR + 1.5 × gap)` เมื่อขาด ATK 10% จึงเพิ่ม DR 15 จุดเปอร์เซ็นต์ ค่า DR และเกณฑ์เป็นค่าทดลอง
+  - เป็นเพดานแบบค่อยเป็นค่อยไป ยังเล่นและชนะด้วยกลยุทธ์ได้ ไม่มีการล็อกด่าน การคำนวณ Poison, Burn, Spike, การฮีล และ Block ตามไอเทมยังเหมือนเดิม ผู้เล่น ATK สูงกว่าเกณฑ์ไม่มีการเพิ่มพลังมอนตาม
+  - ตัวอย่าง R12 เมื่อ ATK 120 ขึ้นไป DR 12% เมื่อ ATK 85 DR 55.75% ทั้งสองกรณี HP 48,000 ATK 139 และ Initial Block 537
+  - ผังมอน 6×5 กำหนดใน `Chapter1Config.luau` ปรับจุดเชื่อม R2, R7, R8 และ R11 ให้ไอเทมเสริมทำงานจริง R9 ต้องล้มมอนภายใน 35 วินาทีเช่นเดียวกับทุกด่าน ค่า ATK ต่ำเพราะ Briar Mail สะสม Spike ทุกครั้งที่ถูกโจมตี
+
+| R | ประเภท | HP | ATK | Block | DR พื้นฐาน | ATK แนะนำ | เป้า (วิ) |
+|---|---|---:|---:|---:|---:|---:|---:|
+| 1 | Normal | 1050 | 100 | 90 | 0% | 70 | 5–8 |
+| 2 | Counter | 1800 | 115 | 103 | 0% | 75 | 5–8 |
+| 3 | Assassin | 2450 | 145 | 115 | 0% | 80 | 5–8 |
+| 4 | Swarm | 4800 | 110 | 128 | 0% | 85 | 8–12 |
+| 5 | Debuffer | 6000 | 130 | 140 | 0% | 90 | 8–12 |
+| 6 | Mini Boss | 14900 | 111 | 237 | 4% | 96 | 15–20 |
+| 7 | Debuffer | 17300 | 205 | 166 | 3% | 98 | 12–15 |
+| 8 | Caster | 19600 | 155 | 178 | 4% | 102 | 12–15 |
+| 9 | Tank | 25800 | 12 | 191 | 6% | 106 | 15–20 |
+| 10 | Assassin | 31000 | 125 | 203 | 7% | 110 | 15–20 |
+| 11 | Berserker | 43800 | 123 | 216 | 9% | 115 | 18–23 |
+| 12 | Boss | 48000 | 139 | 537 | 12% | 120 | 25–30 |
+
+* **การทดสอบ** เปิด `Start Simulator.bat` แล้วเลือก Monster Balance Lab หรือใช้ `node simulator/benchmark.mjs 100` ตามด้วย `node simulator/report.mjs` เพื่อสร้างผล 9 Build × กระเป๋า 24/36/48 × 100 Seed จาก R1 จนชนะหรือหมด 3 Hearts ใช้ Test E HP 1,800 ATK 120 Block 150 Crit 8% ไม่มี Gear, Pet และ Hero Passive ทดลองมอนบนเว็บโดยเปลี่ยน HP และ ATK เป็นเปอร์เซ็นต์ได้โดยไม่บันทึกทับเกม
+  - ดูค่าเฉลี่ย มัธยฐาน สัดส่วนไฟต์ในช่วงเป้า อัตราชนะ และสาเหตุเสียหัวใจแยกตามด่าน ขนาดกระเป๋าและ Build รวมการลองใหม่ในสถิติไฟต์ แต่การผ่าน Chapter นับต่อ Run ใช้ `node simulator/benchmark.mjs 100 52345` ตรวจ Seed ชุดอื่น
+  - การตรวจ Balance ไอเทมรอบถัดไปให้ตรวจ Juggernaut กับ Spike ที่ R9, Pyromancer กระเป๋า 24 ช่องที่ R10 และความต่างระหว่าง Colossus/Gale กับ Build อื่น รวมทั้ง Vamp ของบอสที่ฟื้นตาม HP สูงสุด ก่อนตัดสินใจปรับไอเทม
+
 * **Gear Slot Upgrade (`Lv.1–100`):** $\text{Stones}(L) = \lfloor 2 + 0.6 \cdot L^{1.2} \rfloor$, และทุกๆ 10 เลเวล ($L \bmod 10 == 0$) ใช้ $\text{Blueprints} = 1 + \lfloor L / 10 \rfloor$
 * **Hero Shards (`0★ → 9★`):** `50 → 50 → 100 → 150 → 200 → 250 → 300 → 400 → 500` Shards
 * **Pet Treats (`Lv.1–100`):** $\text{Treats}(L) = \lfloor 15 \cdot L^{1.15} \rfloor$ | **Training Coins (`Lv.1–1500`):** $\text{Coins}(L) = \lfloor 100 \cdot L^{1.28} \rfloor$
 
 ### 5.3 ระบบเวลา Integer Tick, Cooldown Carryover และ Berserk (Zero Float Drift)
 ใช้ **จำนวนเต็ม Integer Tick ล้วน 100%** ($1\text{ Tick} = 50\text{ms}$, $20\text{ Ticks} = 1\text{s}$):
-* **ค่าคงที่หลัก (อ้างอิง Wiki + Screenshot `⏱ 29:68`):** `ICD` = `3 Ticks` ($0.15\text{s}$) | `Periodic Bucket` = ทุก `40 Ticks` ($2.0\text{s}$) | `Standard Round Timer` = `600 Ticks` ($30.0\text{s}$, UI นับถอยหลัง `30:00 → 00:00`) | `Berserk Start` = **`400 Ticks`** ($20.0\text{s}$ ผ่านไป = **เหลือ `10.0s` สุดท้าย** นาฬิกาเปลี่ยนเป็นสีแดง + ยิง `ON_BERSERK_ENTER`) | `HARD_MAX_BATTLE_TIME` = `1200 Ticks` ($60.0\text{s}$, Overtime สูงสุด)
-* **TimeoutPolicy (กำหนดรายด่านใน `ChaptersConfig`):** `"SurviveToWin"` (ด่านเอาตัวรอด ชนะเมื่อครบ `600 Ticks`), `"CompareHPPercent"` (ตัดสินด้วย `% HP` คงเหลือที่ `600 Ticks`), หรือ `"SuddenDeathTo60s"` (เข้า Overtime เร่ง Berserk ต่อถึง `1200 Ticks` แล้วตัดสินด้วย `% HP`)
+* **Adventure** ใช้เวลา 35 วินาที (700 Ticks) เริ่ม Berserk เมื่อผ่าน 20 วินาที (400 Ticks) เหลือ 15 วินาที คง ICD 3 Ticks และ Periodic Bucket 40 Ticks
+* **TimeoutPolicy** ทุกด่าน R1–R12 รวม R9 ใช้ `DefeatAt35s` ต้อง KO ภายใน Tick 700 ถ้าทั้งคู่ยังอยู่ให้แพ้ `TimeoutLoss` เสีย 1 Heart ไม่มีต่อเวลาหรือเทียบ HP โหมดอื่นใช้กติกาเดิม
 * **ความเร็วและตัวสะสมคูลดาวน์แบบ Fixed-Point (สเกล 100) + Cooldown Carryover & ICD Gate:**
   $$S_{\text{mult}} = \text{clamp}\left(1 + 0.01 N_{\text{swift}} - 0.01 N_{\text{freeze}} + \sum \% \text{Haste}_{\text{socket}}, \; 0.20, \; 5.00\right)$$
   $$\text{TargetCharge} = \max\left(300, \; \text{BaseCD}_{\text{ticks}} \times 100\right), \quad \text{Charge}_{t+1} = \text{Charge}_{t} + \text{round}\left(100 \times S_{\text{mult}}\right)$$
@@ -298,7 +320,7 @@ $$\text{CP} = \text{round}\left(0.45 \cdot \text{MaxHP} + 2.8 \cdot \text{TotalA
 - [ ] เขียน `BagDragController.luau` (**Custom Pointer State Machine** + `ScreenToVirtual()` + Touch Lift `+52 Virtual px` + Multi-touch Rotate) + `GhostCellPool (16)` + `SynergySolver.luau` (`◇`→`◆`, Live Green Stats)
 
 ### 🟢 Phase 2: Integer-Tick Combat Engine, Dual-Bag Replay & Fuzz Test `#mvp`
-- [ ] เขียน `BoardCompiler.luau` (รวมสูตร CP) และ `CombatSimulator.luau` แบบ **Integer Tick ล้วน 100%** ($1\text{ Tick}=50\text{ms}$, ICD `3`, Round Clock `600 Ticks / 30s`, Berserk `400 Ticks / 10s left`, Overtime Hard Cap `1,200 Ticks`, `Cooldown Carryover + ICD Gate`) — *ไม่มี Combat Stamina*
+- [ ] เขียน `BoardCompiler.luau` (รวมสูตร CP) และ `CombatSimulator.luau` แบบ **Integer Tick ล้วน 100%** ($1\text{ Tick}=50\text{ms}$, ICD `3`, Adventure Clock `700 Ticks / 35s`, Berserk `400 Ticks / 15s left`, ไม่มี Overtime, `Cooldown Carryover + ICD Gate`) — *ไม่มี Combat Stamina*
 - [ ] ใส่ Deterministic Tie-Breaking (ห้าม `pairs()`, Row-Major `1..48`, สลับ Initiative คู่/คี่), 4 โหมดไอเท็ม, Gear Active Skill 3 โหมด, **Patch 1.34.0 Damage Order** + Status Matrix (`Spike` cap `5/40 Ticks`, `Poison ×2` Berserk, non-consuming `Burn/Spike/Vamp 50%`) + **Lethal DMG Priority Order** (`Hero → Pet → Row-Major`)
 - [ ] ใส่ Guardrail (`MAX_CHAIN_DEPTH = 4`, `16 Actions/Tick`) + **Server Simulation Queue** (`3–4 ไฟต์/เฟรม`)
 - [ ] เขียน `EventLogCodec.luau` (Dynamic `buffer`) + **`CombatFuzzTester.luau`** (10,000 รอบ)

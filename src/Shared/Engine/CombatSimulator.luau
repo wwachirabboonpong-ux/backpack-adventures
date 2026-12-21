@@ -101,8 +101,9 @@ function CombatSimulator.simulate(
 	local playerItemsByUid = buildItemMap(player)
 	local enemyItemsByUid = buildItemMap(enemy)
 
-	local maxTicks = if timeoutPolicy == "SuddenDeathTo60s"
-		then Constants.HARD_MAX_BATTLE_TICKS
+	local maxTicks = if timeoutPolicy == "DefeatAt35s"
+		then Constants.ADVENTURE_TIMER_TICKS
+		elseif timeoutPolicy == "SuddenDeathTo60s" then Constants.HARD_MAX_BATTLE_TICKS
 		else Constants.ROUND_TIMER_TICKS
 
 	local actionsThisTick = 0
@@ -597,7 +598,7 @@ function CombatSimulator.simulate(
 	end
 
 	local endTick = 0
-	local endReason: "KO" | "SurviveToWin" | "CompareHPPercent" | "HardCap" = "KO"
+	local endReason: "KO" | "SurviveToWin" | "CompareHPPercent" | "HardCap" | "TimeoutLoss" = "KO"
 	local winner: "Player" | "Enemy" = "Player"
 
 	-- Main Integer-Tick Loop (1..maxTicks)
@@ -666,7 +667,10 @@ function CombatSimulator.simulate(
 
 	-- Timeout resolution if neither combatant was KO'd.
 	if player.hp > 0 and enemy.hp > 0 then
-		if timeoutPolicy == "SurviveToWin" then
+		if timeoutPolicy == "DefeatAt35s" then
+			winner = "Enemy"
+			endReason = "TimeoutLoss"
+		elseif timeoutPolicy == "SurviveToWin" then
 			winner = "Player"
 			endReason = "SurviveToWin"
 		else

@@ -1,0 +1,107 @@
+<!doctype html><html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Run Lab · Backpack Adventures</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0e1019;color:#f2f4fb;font:14px/1.55 "Segoe UI",Tahoma,sans-serif;font-variant-numeric:tabular-nums}main,header{max-width:1310px;margin:auto;padding:22px 32px}header,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{border-bottom:1px solid #292c40}strong{font-size:18px}b{color:#fff}small,label,.muted{color:#a8afc6}small{font-size:12px}h1,h2,p{margin:0}h1{font-size:30px;letter-spacing:-1px}h2{font-size:16px}h3{font-size:11px;color:#b4bbd1;text-transform:uppercase;letter-spacing:1.5px;margin:0 0 12px}em{font-style:normal;color:#67e9c1}.pill{border-radius:20px;padding:5px 12px;background:#17342f;color:#71edc5;font-size:12px}.layout{display:grid;grid-template-columns:264px 1fr;gap:20px;margin-top:21px}section,aside,.card{background:#181b29;border:1px solid #2a2e43;border-radius:15px;padding:19px;min-width:0}aside{align-self:start}article{min-width:0}section{margin-bottom:16px}label{display:block;font-size:12px;margin-top:13px}button,input,select{font:inherit;color:inherit;border-radius:8px;border:1px solid #393e57;background:#10131e;padding:9px 10px;min-width:0}input,select{width:100%;color:#f3f5ff;font-size:14px;margin-top:5px}button{cursor:pointer;padding:8px 13px;font-weight:600}button:hover,button.active{background:#34304f;border-color:#9a84f7}button:disabled{opacity:.42;cursor:default}#start{margin:16px 0 7px;background:#aa93ff;color:#17112e;width:100%;font-size:15px;border:0;padding:12px}#start:hover{background:#c8baff}#start.stop{background:#ffaaaa}hr{border:0;border-top:1px solid #303449;margin:18px 0}.two,.metrics{display:grid;gap:12px;grid-template-columns:1fr 1fr}.metrics{grid-template-columns:repeat(4,1fr);margin-bottom:16px}.card{padding:16px}.num{font-size:29px;font-weight:650;margin:4px 0}.bar{background:#30344a;height:7px;border-radius:10px;overflow:hidden}.bar i{display:block;height:100%;background:#a58bff;border-radius:10px}.scroll{overflow:auto}table{width:100%;white-space:nowrap;text-align:right;border-collapse:collapse}td,th{padding:10px 9px;border-bottom:1px solid #2b2f41}th{color:#9ea7c1;font-size:12px;font-weight:500}td:first-child,th:first-child{text-align:left}tr[data-i]{cursor:pointer}tr[data-i]:hover,tr.sel{background:#282741}tr.sel td:first-child{box-shadow:inset 3px 0 #aa93ff}.chart{display:flex;align-items:end;gap:5px;height:158px;margin:16px 0 6px}.col{flex:1;text-align:center;font-size:11px;color:#b6bed6}.col div{background:#9079ee;border-radius:4px;margin:4px 0}.col:last-child div{background:#62dfbe}#runs{width:auto;margin:0}.bag{display:grid;grid-template-columns:repeat(8,1fr);gap:3px;max-width:345px}.cell{aspect-ratio:1;display:grid;place-items:center;background:#32374f;border-radius:4px;font-weight:bold}.goal{color:#72e7c7}.cell.goal{background:#1e514b}.other{background:#574986}#steps{display:flex;gap:5px;flex-wrap:wrap;margin:14px 0}.loss{color:#ff9a98}#steps button{padding:5px 9px}.log{max-height:292px;overflow:auto;font-size:13px}.log div{padding:5px 0;border-bottom:1px solid #303449}.tiny{font-size:12px;margin:8px 0}#state{margin:14px 0 7px;overflow-wrap:anywhere}#blank{padding:54px 25px;text-align:center;background:radial-gradient(ellipse at top,#2d274b,transparent 80%),#171a28}.tiles{display:grid;grid-template-columns:repeat(9,1fr);gap:6px;max-width:410px;margin:30px auto}.tiles span{aspect-ratio:1;background:#2e3045;border-radius:5px}.tiles .lit{background:#ad92ff;box-shadow:inset 0 -5px #7257ce}.tiles .mint{background:#6ddbb8;box-shadow:inset 0 -5px #359a86}details{margin:14px 0;color:#abb4cf;font-size:13px}summary{cursor:pointer}#error{color:#ffb1a8;overflow-wrap:anywhere} [hidden]{display:none!important}
+@media(max-width:930px){.metrics{grid-template-columns:1fr 1fr}.charts{grid-template-columns:1fr}.layout{grid-template-columns:220px 1fr}main,header{padding:16px}}@media(max-width:700px){.layout{display:block}aside{margin-bottom:16px}.two.charts{display:block}h1{font-size:24px}.num{font-size:24px}}
+</style>
+<header><div class="row"><svg width="34" height="34" viewBox="0 0 16 16" shape-rendering="crispEdges"><path fill="#a28bfa" d="M5 1h6v2h2v3h2v8h-2v1H3v-1H1V6h2V3h2z"/><path fill="#382958" d="M6 2h4v1H6zM4 5h8v3H4zM4 10h8v4H4z"/><path fill="#ffd37f" d="M7 7h2v4H7z"/></svg><strong>Backpack Adventures</strong><small>/ &nbsp; RUN LAB</small></div><span class="pill" id="online">● &nbsp; LOCALHOST</span></header>
+<main><div class="row"><div><h1>Test E · Adaptive Bot</h1><p class="muted">Chapter 01 · Overgrown Forest &nbsp; / &nbsp; 12 stages · 35s KO &nbsp; / &nbsp; Deck 96</p></div><a href="/monsters" style="color:#b8a4ff">Monster Balance Lab →</a><button disabled id="save">↓ &nbsp; Export JSON</button></div>
+<div class="layout"><aside><h3>Simulation setup</h3><form id="setup"><fieldset id="inputs" style="border:0;margin:0;padding:0;min-width:0">
+<label>Target build<select name="build" id="build"><option value="0">All 9 builds</option></select></label>
+<label>Backpack<select name="tier"><option value="Base">Base · 24 slots</option><option selected value="Rare">Rare · 36 slots</option><option value="Legendary">Legendary · 48 slots</option><option>All</option></select></label>
+<div class="two"><label>Runs / build<input type="number" name="runs" min="1" max="1000" required value="100"></label><label>First seed<input name="seed" required type="number" min="1" max="2147483647" value="12345"></label></div>
+<hr><h3>Hero stats</h3><div class="two"><label>HP<input name="hp" type="number" required min="100" max="100000" value="1800"></label><label>ATK<input name="atk" type="number" required min="10" max="10000" value="120"></label></div>
+<p class="muted tiny">150 Block · 8% Crit · 3 Hearts · 8G<br>Hero Passive OFF · No Gear / Pet<br>Shop, SALE & Combat RNG แยกกัน</p></fieldset>
+<button id="start" disabled>▶ &nbsp; เริ่มจำลอง</button></form>
+<div id="state">กำลังเชื่อมต่อ…</div><div class="bar"><i id="progress" style="width:0"></i></div><div id="error"></div>
+<p class="tiny"><em>R12 · All-in</em> &nbsp; / &nbsp; 1 ♥ · Survival</p>
+<details><summary>วิธีจำลองและข้อจำกัด</summary>All Builds คือการทดสอบข้ามคลาส บัญชีใหม่เริ่มที่ Fighter เท่านั้น ใช้ชุดเริ่มต้นตามคลาส ปิดสกิลฮีโร่ ไม่มี Gear, Pet หรือ Revive ปกติบอตเน้นสูตรและรีโรลได้ 6 ครั้ง เมื่อเหลือหัวใจเดียวจะเพิ่มน้ำหนักการป้องกันและฟื้นเลือด รอบ 12 เน้นพลังทันที ทั้งสองกรณีเลือกเปลี่ยนของเสริมและรีโรลได้โดยไม่กันทอง ยกเว้นต้องเหลือพอซื้อของหลังรีโรล ก่อนสู้ลองจัดกระเป๋า 3 แบบ ให้คะแนน Socket ที่เปิดจริง เวทที่ร่ายได้และคู่ผสม บอตไม่อ่านร้านล่วงหน้า แพ้แล้วกลับด่านเดิม ผลนี้ใช้เทียบกลยุทธ์ของบอต ยังไม่ใช่อัตราชนะผู้เล่นจริง</details></aside>
+<article>
+<section id="blank"><h3>Chapter 01 · 12 stages</h3><div class="tiles" id="tiles"></div><h2>เลือก Build แล้วกดเริ่มจำลอง</h2><p class="muted">ดูว่าไปถึงด่านไหน ประกอบของได้กี่ชิ้น และใช้ทองไปกับอะไร</p></section>
+<div hidden id="report"><div id="stats" class="metrics"></div>
+<section><div class="row"><h2>Build performance</h2><small>เลือกแถวเพื่อดูรายละเอียด</small></div><div class="scroll"><table><thead><tr><th>Build / Bag</th><th>Runs</th><th>Clear</th><th>ครบชุด</th><th>ด่านเฉลี่ย</th><th>ซื้อ / รีโรล</th><th>ขาย / เหลือ</th></tr></thead><tbody id="ranking"></tbody></table></div><small>ตัวเงินเฉลี่ยต่อรัน · เหลือ = ทองเมื่อจบรันทุกกรณี · ครบชุด = เคยลงสนามพร้อมไอเทมเป้าหมายทุกชิ้นในไฟต์เดียวกัน</small></section>
+<div class="row" style="margin:16px 0"><h2 id="title"></h2><small id="summary"></small></div>
+<div class="two charts"><section><h3>Stage reach · % ที่ถึงแต่ละด่าน</h3><div class="chart" id="chart"></div><small>นับครั้งแรกที่ถึงด่าน รวมรันที่แพ้ในด่านนั้น</small></section><section><h3>Target items · % ที่ได้ใช้ในไฟต์</h3><div id="acquired"></div></section></div>
+<section><div class="row"><h2>Run inspector</h2><select id="runs"></select><button id="inspect">ดูย้อนหลัง</button></div><div id="detail"></div></section></div></article></div></main>
+<script>const $=id=>document.getElementById(id), put=(k,v)=>$(k).innerHTML=v
+let builds,config,groups=[],data=[],sel=0,controller,historyRows=[],stamp=0
+const tierSize={Base:24,Rare:36,Legendary:48}
+const pct=x=>+(x*100).toFixed(1)+'%',avg=(a,f)=>a.reduce((s,v)=>s+Number(f(v)),0)/a.length
+function total(q){return q.runs*(q.build=='0'?9:1)*(q.tier=='All'?3:1)}
+function setup(){return Object.fromEntries(new FormData($('setup')))}
+function plan(){if(!controller)$('state').textContent=total(setup()).toLocaleString()+' runs · พร้อมทดสอบ'}
+$('setup').oninput=plan
+put('tiles',[...'001110220011010220010011100000110110'].map(v=>'<span class="'+['','lit','mint'][v]+'"></span>').join(''))
+function add(d){
+ let last=groups.at(-1)
+ if(!last||last.b.index!==d.index||last.tier!==d.tier){last={b:builds[d.index-1],tier:d.tier,rows:[]};groups.push(last)}
+ last.rows.push(d);data.push(d)
+}
+function paint(){
+ if(!data.length)return
+ $('blank').hidden=true;$('report').hidden=false
+ const g=groups[sel],a=g.rows
+ const cards=[['RUNS',data.length,'จำนวนรัน'],['CLEAR RATE',pct(avg(data,x=>x.clear)),'ชนะด่าน 12'],['AVG. STAGE',avg(data,x=>x.round).toFixed(2),'จาก 12 ด่าน'],['AVG. MERGES',avg(data,x=>x.merges).toFixed(1),'ครั้งต่อรัน']]
+ put('stats',cards.map(([l,v,s],i)=>'<div class="card"><small>'+l+'</small><div class="num" style="color:'+['white','#69e0bd','#b49aff','#ffcf85'][i]+'">'+v+'</div><small>'+s+'</small></div>').join(''))
+ put('ranking',groups.map(({b,tier,rows:r},i)=>'<tr data-i="'+i+'" class="'+(sel===i?'sel':'')+'"><td><b>'+b.name+'</b><br><small>'+b.class+' · '+tier+' '+tierSize[tier]+'</small></td><td>'+r.length+'</td><td><em>'+pct(avg(r,x=>x.clear))+'</em></td><td>'+pct(avg(r,x=>x.peak===Object.keys(b.targets).length))+'</td><td>'+avg(r,x=>x.round).toFixed(1)+'</td><td>'+avg(r,x=>x.spent).toFixed(1)+' / '+avg(r,x=>x.reroll).toFixed(1)+' G</td><td>'+avg(r,x=>x.sell_gold).toFixed(1)+' / '+avg(r,x=>x.gold_left).toFixed(1)+' G</td></tr>').join(''))
+ $('title').textContent=g.b.name+' · '+g.tier
+ $('summary').textContent=avg(a,x=>x.fights).toFixed(1)+ ' fights/run · '+(avg(a,x=>x.links)/avg(a,x=>x.fights)).toFixed(1)+' sockets/fight · '+config.hp+' HP · '+config.atk+' ATK'
+ put('chart',Array.from({length:12},(_,i)=>{let n=Math.round(100*avg(a,x=>x.round>i));return '<div class="col">'+n+'<div style="height:'+n+'px"></div>'+(i+1)+'</div>'}).join(''))
+ put('acquired',Object.entries(g.b.targets).map(([k,v])=>{let p=pct(avg(a,x=>!!x.first[k]));return '<div class="row tiny"><span>'+v+'</span><b>'+p+'</b></div><div class="bar"><i style="width:'+p+'"></i></div>'}).join(''))
+ let old=$('runs').value
+ put('runs',a.map((x,i)=>'<option value="'+i+'">#'+(i+1)+' · '+x.seed+' · '+(x.clear?'Clear':'R'+x.round)+' · '+x.peak+'/'+Object.keys(g.b.targets).length+'</option>').join(''))
+ if(old&&a[old])$('runs').value=old
+}
+$('ranking').onclick=e=>{let r=e.target.closest('tr');if(r){sel=Number(r.dataset.i);put('runs','');put('detail','');paint()}}
+async function execute(q,signal,accept){
+ const response=await fetch('/run?'+new URLSearchParams(q),{headers:{'X-Run':'deck96'},signal})
+ if(!response.ok)throw Error(await response.text())
+ const reader=response.body.pipeThrough(new TextDecoderStream()).getReader()
+ let tail=''
+ while(true){let {done,value}=await reader.read();if(done)break
+ let lines=(tail+value).split('\n');tail=lines.pop()
+ for(let l of lines){if(!l.trim())continue;let x=JSON.parse(l);if(x.error)throw Error(x.error);accept(x)}}
+ if(tail.trim())throw Error(tail)
+}
+$('setup').onsubmit=async e=>{
+ e.preventDefault()
+ if(controller){controller.abort();return}
+ config=setup();groups=[];data=[];sel=0;controller=new AbortController()
+ $('inputs').disabled=$('save').disabled=$('inspect').disabled=true
+ $('start').textContent='■ หยุดจำลอง';$('start').classList.add('stop')
+ $('report').hidden=true;$('blank').hidden=false;put('detail','');put('error','');put('runs','')
+ let count=total(config),status='เสร็จแล้ว'
+ function update(){ $('progress').style.width=pct(data.length/count);$('state').textContent=data.length+' / '+count+' runs';paint() }
+ update()
+ try{await execute(config,controller.signal,d=>{add(d);if(Date.now()-stamp>250){update();stamp=Date.now()}})
+ if(data.length!==count)throw Error('Incomplete output')
+ try{localStorage.setItem('lab96-adaptive-35s',JSON.stringify({config,data}))}catch{}}
+ catch(e){status='หยุดแล้ว';if(e.name!=='AbortError')$('error').textContent=e.message}
+ finally{update();$('state').textContent+=' · '+status;controller=null;$('inputs').disabled=$('inspect').disabled=false;$('save').disabled=!data.length;$('start').textContent='▶ เริ่มจำลอง';$('start').classList.remove('stop')}
+}
+$('save').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({config,builds,data})],{type:'application/json'}));a.download='runs-'+config.seed+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+function step(i){
+ let h=historyRows[i],g=groups[sel],slots={}
+ h.bag.forEach((item,j)=>{for(let cell of Object.values(item.cells))slots[cell]=j})
+ put('detail','<div id="steps">'+historyRows.map((v,j)=>'<button data-j="'+j+'" class="'+(j===i?'active ':'')+(v.win?'goal':'loss')+'">'+v.round+(v.win?' ✓':' ×')+'</button>').join('')+'</div><p><b>'+h.enemy+'</b> · '+h.seconds+'s'+(h.reason==='TimeoutLoss'?' · หมดเวลา':'')+' · '+h.hearts+' ♥ · '+h.gold+' G (ขาย +'+h.sell_gold+' G) · '+h.active+' targets · '+h.links+' sockets</p><hr><div class="two charts"><div><div class="bag">'+Array.from({length:48},(_,z)=>{
+ let j=slots[z+1],x=z%8,y=Math.floor(z/8),lock=g.tier==='Base'?(x===0||x===7||y===0||y===5):g.tier==='Rare'&&(y===0||y===5)&&x!==3&&x!==4
+ return '<div class="cell '+(j==null?'':h.bag[j].goal?'goal':'other')+'" style="visibility:'+(lock?'hidden':'visible')+'">'+(j==null?'':j+1)+'</div>'}).join('')+'</div><p class="tiny">'+h.bag.map((v,j)=>'<span class="'+(v.goal?'goal':'muted')+'">'+(j+1)+' '+v.name+(Object.keys(v.cells).length?'':' (stored)')+'</span>').join(' · ')+'</p></div><div class="log">'+h.log.map(t=>'<div>'+t+'</div>').join('')+'</div></div>')
+}
+$('detail').onclick=e=>{if(e.target.dataset.j!=null)step(+e.target.dataset.j)}
+$('runs').onchange=()=>put('detail','')
+$('inspect').onclick=async()=>{
+ const r=groups[sel].rows[$('runs').value]
+ $('inspect').disabled=$('start').disabled=true;put('detail','Loading…')
+ try{await execute({...config,build:r.index,tier:r.tier,runs:1,seed:r.seed,inspect:1},undefined,d=>{
+ if(groups[sel].rows[$('runs').value]!==r)return
+ if(d.clear!==r.clear||d.fights!==r.fights||d.peak!==r.peak)throw Error('Simulation changed. Run again.')
+ historyRows=d.history;step(0)})}catch(e){$('detail').textContent=e.message}finally{$('inspect').disabled=$('start').disabled=false}
+}
+fetch('/builds').then(r=>r.json()).then(b=>{
+ builds=b
+ for(let v of builds)$('build').add(new Option(v.name,v.index))
+ $('build').value='0';$('start').disabled=false;plan()
+ let saved=JSON.parse(localStorage.getItem('lab96-adaptive-35s')||'null')
+ if(saved?.data?.length){config=saved.config;for(let [k,v] of Object.entries(config))$('setup').elements[k].value=v
+ saved.data.forEach(add);paint();$('state').textContent=data.length+' runs · ผลล่าสุด';$('save').disabled=false}
+}).catch(e=>$('error').textContent=e.message)
+</script></html>

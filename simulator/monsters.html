@@ -1,0 +1,92 @@
+<!doctype html><html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Monster Balance Lab</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:24px;max-width:1320px;background:#10111b;color:#f6f5fe;font:15px/1.55 "Segoe UI",Tahoma,sans-serif}a,small{color:#c3acf9}h1,h2,p{margin:8px 0}header,nav,.group{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{border-bottom:1px solid #36354a;padding-bottom:14px}section,article{background:#191b2a;border:1px solid #33364b;border-radius:14px;padding:18px;margin:16px 0}form{display:grid;gap:10px;grid-template-columns:2fr repeat(7,1fr);margin:12px 0}select,input,button{font:inherit;color:inherit;background:#272a3e;border:1px solid #454967;padding:8px;border-radius:8px;max-width:100%}select,input{width:100%;min-width:0}label{min-width:0;color:#cccbe1;font-size:13px}button{cursor:pointer;font-weight:600}button:hover,tr[data-i]:hover,tr.selected{background:#393454}button:disabled{opacity:.55}#go{background:#bda3ff;color:#1b1430;padding-inline:25px}#status,.ok{color:#76dfc0}p,summary{color:#b7bad3}progress{width:100%;height:7px;accent-color:#bda3ff}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}td,th{padding:10px 9px;border-bottom:1px solid #31334a}td:first-child,th:first-child{text-align:left}th{color:#b5b8d6;font-weight:500;font-size:13px}tr[data-i],summary{cursor:pointer}.bad{color:#ffbf7a}#info{border-left:4px solid #bda3ff}#chart{display:grid;gap:3px;grid-template-columns:repeat(12,1fr);margin:14px 0}.track{position:relative;height:102px;background:#232539;border-radius:5px}.track i,.track b{position:absolute;bottom:0;left:31%;width:38%;background:#9b83e2;border-radius:3px}.track b{left:6%;width:88%;background:#5bebc644;border:1px solid #69dbb8}#chart div{text-align:center;color:#c3c3da;font-size:12px}h1{font-size:clamp(23px,4vw,34px)}@media(max-width:850px){body{padding:12px}form{grid-template-columns:repeat(2,1fr)}section,article{padding:12px}.group{gap:6px}button{font-size:13px}}
+</style>
+<header><a href="/">← Run Lab</a><small>CHAPTER 01 &nbsp; / &nbsp; OVERGROWN FOREST</small></header>
+<h1>Monster Balance Lab</h1><p>ต้องล้มมอนใน 35 วินาทีทุกด่าน · จำลองจากร้านด่านแรกจนชนะหรือล้มครบ 3 ครั้ง · Test E · Adaptive Bot ปิด Passive, Gear และ Pet</p>
+<section><nav><b>ตั้งค่าการทดลอง</b><div class="group"><select style="width:auto" aria-label="บอตสำหรับผลบันทึก" id="snapshot"><option value="adaptive">Adaptive Bot</option><option value="control">Bot เดิม</option></select><button id="saved">ดูผล 2,700 รอบ</button></div></nav>
+<form id="settings">
+<label>Build<select name="build" id="build"><option value="0">All builds</option></select></label>
+<label>กระเป๋า<select name="tier" id="tier"><option>All</option><option value="Base">24</option><option value="Rare">36</option><option value="Legendary">48</option></select></label>
+<label>รอบต่อกลุ่ม<input name="runs" type="number" required min="1" max="1000" value="10"></label>
+<label>Seed<input name="seed" type="number" required min="1" max="2147483647" value="12345"></label>
+<label>HP ผู้เล่น<input name="hp" type="number" required min="100" max="100000" value="1800"></label>
+<label>ATK ผู้เล่น<input name="atk" type="number" required min="10" max="10000" value="120"></label>
+<label>HP มอน %<input name="monsterHp" type="number" required min="25" max="300" value="100"></label>
+<label>ATK มอน %<input name="monsterAtk" type="number" required min="25" max="300" value="100"></label>
+</form>
+<nav><button id="go" form="settings">เริ่มทดสอบ</button><span id="status" role="status"></span><button id="export" disabled>ดาวน์โหลด CSV</button></nav>
+<progress id="progress" value="0"></progress>
+<p>100% ใช้ค่าในเกมทุกด่าน ตัวคูณใช้กับการทดลองนี้เท่านั้น · Defense เพิ่ม DR เมื่อ ATK ผู้เล่นต่ำกว่าเกณฑ์ สูงสุด 75%</p></section>
+<section><nav><b id="total">ผลการต่อสู้</b><div class="group"><select style="width:auto" id="byBuild" aria-label="กรอง Build"></select><select style="width:auto" id="byTier" aria-label="กรองกระเป๋า"></select></div></nav>
+<p id="context"></p><div id="chart"></div><small>แท่งม่วงแสดงเวลาเฉลี่ย · กรอบเขียวแสดงช่วงเป้าหมาย · หน่วยวินาที</small>
+<div class="scroll"><table><thead><tr><th>ด่าน</th><th>เข้าถึง (Run)</th><th>ไฟต์</th><th>ชนะ %</th><th>เฉลี่ย</th><th>มัธยฐาน</th><th>เป้า</th><th>เข้าเป้า %</th><th>เสีย ♥</th><th>Berserk %</th><th>Core</th><th>Socket</th></tr></thead><tbody id="list"></tbody></table></div>
+<p>เลือกแถวด่านเพื่อดูไอเทมและสาเหตุที่แพ้ สถิติรายไฟต์นับการลองซ้ำทุกครั้ง</p></section>
+<article id="info"></article>
+<details><summary>วิธีอ่านผล</summary><p>ชนะ % คิดจากจำนวนไฟต์ของด่านนั้น Core คือจำนวนเป้าหมายที่วางอยู่เฉลี่ย Socket คือจำนวนจุดเชื่อมที่ทำงานเฉลี่ย DPS นับดาเมจใน Replay ก่อนหัก Block หารด้วยเวลารวม EHP ในตารางนับ HP เริ่มต้น รวม Block ทั้งหมดที่ได้และ HP ที่ฟื้นจริง ไม่คูณ DR ซ้ำ เวทและปฏิกิริยานับจำนวนครั้งที่เกิดผ่าน ActivateTarget และ ListenHit ตามลำดับ ส่วนบัฟคงที่นับเป็นจุดเชื่อม</p></details>
+<script type="module">
+import {summarize,csv} from '/monster-stats.mjs'
+const $=id=>document.getElementById(id)
+let config=[],rows=[],stats=[],selected=12,controller,context='',timer,groups=[]
+const show=(i)=>{
+ selected=i
+ for(const row of $('list').rows)row.classList.toggle('selected',+row.dataset.i===i)
+ const c=config[i-1],s=stats[i-1]
+ if(!s)return
+ const a=c.stats
+ const title='<small>R'+i+' · '+a.role+' · '+c.policy+'</small><h2>'+c.name+'</h2>'
+ $('info').innerHTML=title+'<b>HP '+(s.hp??a.hp)+' · ATK '+(s.atk??a.atk)+' · Block '+a.block+' · DR '+(s.drPct??(100*a.dr).toFixed(1))+'% · ATK แนะนำ '+a.recommendedAtk+'</b><p>'+c.items.join(' · ')+'</p><p>Socket '+(c.links.length?c.links.join(' / '):'ไม่มีคู่ที่เชื่อม')+'</p>'+(s.fights?'<div class="scroll"><table><tr><th>ค่าเฉลี่ย</th><th>DPS</th><th>EHP</th><th>ไอเทมทำงาน</th><th>เรียกเวท</th><th>ปฏิกิริยา</th></tr>'+['player','enemy'].map((k,j)=>'<tr><td>'+(j?'มอน':'ผู้เล่น')+'</td>'+['Dps','_ehp','_fires','_casts','_reactions'].map(z=>'<td>'+s[k+z]+'</td>').join('')+'</tr>').join('')+'</table></div><p>แพ้จาก '+(s.losses||'—')+' · แพ้เมื่อครบ 35 วิ '+s.timeouts+'</p>':'ยังไม่มีข้อมูลการต่อสู้ในด่านนี้')
+}
+function draw(){
+ const data=rows.filter(r=>(!+$('byBuild').value||r.index===+$('byBuild').value)&&($('byTier').value==='All'||r.tier===$('byTier').value))
+ stats=summarize(config,data)
+ $('export').disabled=!data.length
+ $('total').textContent=data.length+' Runs · ผ่าน '+data.filter(x=>x.clear).length+' รอบ'
+ $('context').textContent=context
+ $('list').innerHTML=stats.map(s=>'<tr data-i="'+s.round+'"><td><button>'+s.round+' · '+s.name+'</button></td>'+(s.fights? [s.reached,s.fights,s.winPct,s.mean,s.median,s.low+'–'+s.high,s.inRange,s.heartsLost,s.berserkPct,s.targets,s.links].map((x,j)=>'<td class="'+(j===3?(x>=s.low&&x<=s.high?'ok':'bad'):'')+'">'+x+'</td>').join(''):'<td colspan="11">ยังไปไม่ถึง</td>')+'</tr>').join('')
+ const top=Math.max(32,...stats.map(s=>s.mean||0))
+ $('chart').innerHTML=stats.map((s,j)=>{const a=config[j].stats;return '<div><div class="track"><i style="height:'+100*(s.mean||0)/top+'%"></i><b style="bottom:'+100*a.low/top+'%;height:'+100*(a.high-a.low)/top+'%"></b></div>R'+s.round+'</div>'}).join('')
+ show(selected)
+}
+$('list').onclick=e=>{const row=e.target.closest('tr');if(row){show(+row.dataset.i);$('info').scrollIntoView({block:'nearest'})}}
+$('byBuild').onchange=$('byTier').onchange=draw
+$('export').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv(stats)],{type:'text/csv'}));a.download='MonsterStages-'+$('byBuild').value+'-'+$('byTier').value+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500)}
+function filters(b,t){$('byBuild').value=b;$('byTier').value=t}
+const snapshot=$('snapshot')
+async function saved(){
+ snapshot.disabled=$('saved').disabled=$('go').disabled=true
+ try{const r=await fetch('/benchmark?policy='+snapshot.value);if(!r.ok)throw Error('ยังไม่มีผลที่บันทึกไว้')
+ const d=await r.json();rows=d.rows;config=d.config;filters(0,'All');context=snapshot.selectedOptions[0].text+' · ผลบันทึก · 100 รอบต่อกลุ่ม · Seed 12345–12444 · HP 1800 · ATK 120 · มอน 100%';$('progress').value=1;$('status').textContent='โหลดผลบันทึกแล้ว';draw()
+ }catch(e){$('status').textContent=e.message}finally{snapshot.disabled=$('saved').disabled=$('go').disabled=false}
+}
+$('saved').onclick=saved
+$('settings').onsubmit=async e=>{
+ e.preventDefault()
+ if(controller){controller.abort();return}
+ controller=new AbortController()
+ const q=new URLSearchParams(new FormData($('settings')));q.set('mode','lab')
+ const n=+q.get('runs')*(q.get('tier')==='All'?3:1)*(+q.get('build')?1:groups.length)
+ $('saved').disabled=true;$('go').textContent='หยุด';$('status').textContent='กำลังเริ่ม…'
+ try{
+ const stages=await (await fetch('/stages')).json()
+ const r=await fetch('/run?'+q,{headers:{'X-Run':'deck96'},signal:controller.signal})
+ if(!r.ok)throw Error(await r.text())
+ rows=[];config=stages;filters(q.get('build'),q.get('tier'));context='Adaptive Bot · Seed '+q.get('seed')+' · HP '+q.get('hp')+' · ATK '+q.get('atk')+' · มอน HP '+q.get('monsterHp')+'% / ATK '+q.get('monsterAtk')+'%';draw()
+ const reader=r.body.pipeThrough(new TextDecoderStream()).getReader()
+ let pending=''
+ while(true){const {done,value}=await reader.read();if(done)break
+ const lines=(pending+value).split('\n');pending=lines.pop()
+ for(const line of lines){if(!line.trim())continue;const x=JSON.parse(line);if(x.error)throw Error(x.error);rows.push(x)}
+ $('progress').value=rows.length/n;$('status').textContent=rows.length+' / '+n
+ if(!timer)timer=setTimeout(()=>{draw();timer=null},1300)
+ }
+ if(rows.length!==n||pending.trim())throw Error('ข้อมูลไม่ครบ')
+ $('status').textContent='เสร็จแล้ว · '+n+' รอบ'
+ }catch(err){$('status').textContent=err.name==='AbortError'?'หยุดแล้ว · '+rows.length+' รอบ':err.message}
+ finally{clearTimeout(timer);timer=null;controller=null;$('go').textContent='เริ่มทดสอบ';$('saved').disabled=false;draw()}
+}
+groups=await (await fetch('/builds')).json()
+for(const b of groups)$('build').add(new Option(b.name,b.index))
+$('byBuild').innerHTML=$('build').innerHTML;$('byTier').innerHTML=$('tier').innerHTML
+await saved()
+</script></html>

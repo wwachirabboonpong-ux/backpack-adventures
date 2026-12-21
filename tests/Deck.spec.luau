@@ -10,6 +10,8 @@ local Profiles = require("../src/Shared/Engine/ProfileMigrations")
 local Prep = require("../src/Shared/Engine/StagePrep")
 local Meta = require("../src/Shared/Configs/MetaCatalog")
 local Handoff = require("../src/Shared/Engine/HandoffSecurity")
+
+local Balance = require("../src/Shared/Configs/MonsterBalance")
 local Codec = require("../src/Shared/Engine/EventLogCodec")
 local Schema = require("../src/Shared/Types/ItemSchema")
 local count = 0
@@ -156,7 +158,19 @@ for _, hero in Meta.Heroes do
 	end
 end
 for _, round in Chapter.Rounds do
+	check(round.timeoutPolicy == "DefeatAt35s", "Adventure requires a KO in 35s")
 	validate(round.enemyItems, 6, 5)
+	local s = Balance.stages[round.round]
+	local low = Chapter.enemyStats(round.round, 0)
+	local mid = Chapter.enemyStats(round.round, s.recommendedAtk * 0.9)
+	local ready = Chapter.enemyStats(round.round, s.recommendedAtk)
+	check(s.low < s.high and s.hp > 0 and s.atk > 0 and s.recommendedAtk > 0, "stage config")
+	check(low.dmgReduction == 0.75 and math.abs(mid.dmgReduction - s.dr - 0.15) < 1e-6, "soft cap")
+	check(ready.dmgReduction == s.dr and Chapter.enemyStats(round.round, 999).dmgReduction == s.dr, "base defense")
+	check(ready.maxHp == s.hp and ready.totalAtk == s.atk and ready.initialBlock == s.block, "stats")
+	for k, v in ready do
+		check(v == round.stats[k] and (k == "dmgReduction" or low[k] == v), "defense isolation")
+	end
 end
 local old = { piece("wooden_sword", 3, 2), piece("fire_scroll", 7, 5) }
 Migration.restore(old, "Base")

@@ -216,19 +216,7 @@ local function stage(parent: Frame, d: any, cp: number, compact: boolean)
 	local cfg = Chapter.getRound(round)
 	label(scene, "R" .. round .. "  " .. cfg.enemyName, 140, h - 22, 217, 20, 13, C.Text)
 	if not compact then
-		label(
-			scene,
-			"CP "
-				.. Board.computeCP(cfg.stats)
-				.. "  •  "
-				.. (if cfg.timeoutPolicy == "SurviveToWin" then "Survive 30s" else "Sudden death"),
-			140,
-			h - 49,
-			216,
-			21,
-			11,
-			C.Cyan
-		)
+		label(scene, "CP " .. Board.computeCP(cfg.stats) .. "  •  Win in 35s", 140, h - 49, 216, 21, 11, C.Cyan)
 	end
 end
 
@@ -511,12 +499,12 @@ draw = function()
 	label(f, "1  " .. Chapter.ChapterName, 6, 29, 222, 32, 18, C.Text)
 	button(f, "◆ R9", 234, 31, 55, 26, "SuccessGreen", function()
 		round = 9
-		msg = "Survive for 30 seconds"
+		msg = "Defeat the Guardian in 35s"
 		draw()
 	end)
 	button(f, "☠ R12", 295, 31, 58, 26, "DangerRed", function()
 		round = 12
-		msg = "Final boss • Sudden death"
+		msg = "Final boss • Win in 35s"
 		draw()
 	end)
 	stage(f, d, Stats.computeMetaStats(p).cp, compact)

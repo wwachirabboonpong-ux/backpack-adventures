@@ -19,7 +19,7 @@ Use plan sections 2 and 3 to identify screen, overlay, MVP scope and input behav
 
 ## Render and verify
 
-Use English-only game text, 360×640 safe viewport, insets and pillar backdrop. Keep art native 16×16, pixelated resampling, atlas edge extrusion 1px and padding 2px. Round virtual coordinates. Use 28px prep and 24px battle cells, tier masks 24/32/38/48 and row-major indices 1..48. Use GridMath instead of guessing occupied cells. Avoid CanvasGroup and UIGridLayout on backpack or arena. Pool battle visuals.
+Use English-only game text, 360×640 safe viewport, insets and pillar backdrop. Keep art native 16×16, pixelated resampling, atlas edge extrusion 1px and padding 2px. Round virtual coordinates. Use 28px prep and 24px battle cells, tier masks 24/36/48 and row-major indices 1..48. Use GridMath instead of guessing occupied cells. Avoid CanvasGroup and UIGridLayout on backpack or arena. Pool battle visuals.
 
 Use UserInputService with ScreenToVirtual exactly once. Check tap under 0.18s and 8px, drag beyond 8px and touch lift per plan. Verify both ends of the grid, locked cells, rotations, tray, scrolling, modal input blocking and return to gameplay. Check narrow phone and desktop if available. Inspect actual labels and scale boundaries with long names and high counts. Report untested devices.
 

@@ -1,6 +1,7 @@
 --!strict
--- Chapter 1: Overgrown Forest (12 Rounds, exact v3.5 Shop Rarity Weights & Enemy Scaling).
+-- Chapter 1: Overgrown Forest (12 rounds, v3.5 shop weights, independent monster scaling).
 
+local Balance = require("./MonsterBalance")
 local ItemSchema = require("../Types/ItemSchema")
 local CombatTypes = require("../Types/CombatTypes")
 
@@ -39,16 +40,14 @@ local function makeEnemyItem(uid: string, configId: string, col: number, row: nu
 end
 
 local function scaleStats(round: number, isMiniBoss: boolean, isBoss: boolean): CombatantStats
-	local bossMult = if isBoss then 2.35 elseif isMiniBoss then 1.55 else 1.0
-	local roundMult = 1 + 0.14 * (round - 1)
-	local mult = roundMult * bossMult
+	local stage = Balance.stages[round]
 	return {
-		maxHp = math.round(1150 * mult),
-		totalAtk = math.round(85 * mult),
-		initialBlock = math.round(90 * mult),
+		maxHp = stage.hp,
+		totalAtk = stage.atk,
+		initialBlock = stage.block,
 		bonusCritChance = if isBoss then 0.15 elseif isMiniBoss then 0.08 else 0.03,
 		bonusCritDmg = 0,
-		dmgReduction = if isBoss then 0.12 else 0,
+		dmgReduction = stage.dr,
 		additionalDmg = 0,
 		finalDmgMult = 1,
 	}
@@ -60,7 +59,7 @@ local Rounds: { RoundConfig } = {
 		enemyName = "Goblin Scout",
 		isMiniBoss = false,
 		isBoss = false,
-		timeoutPolicy = "SuddenDeathTo60s",
+		timeoutPolicy = "DefeatAt35s",
 		stats = scaleStats(1, false, false),
 		enemyItems = {
 			makeEnemyItem("e1_1", "training_blade", 2, 2),
@@ -72,11 +71,11 @@ local Rounds: { RoundConfig } = {
 		enemyName = "Slime Marauder",
 		isMiniBoss = false,
 		isBoss = false,
-		timeoutPolicy = "SuddenDeathTo60s",
+		timeoutPolicy = "DefeatAt35s",
 		stats = scaleStats(2, false, false),
 		enemyItems = {
 			makeEnemyItem("e2_1", "heavy_club", 2, 2),
-			makeEnemyItem("e2_2", "thorn_fang", 4, 2),
+			makeEnemyItem("e2_2", "thorn_fang", 2, 4),
 		},
 	},
 	{
@@ -84,7 +83,7 @@ local Rounds: { RoundConfig } = {
 		enemyName = "Forest Bandit",
 		isMiniBoss = false,
 		isBoss = false,
-		timeoutPolicy = "SuddenDeathTo60s",
+		timeoutPolicy = "DefeatAt35s",
 		stats = scaleStats(3, false, false),
 		enemyItems = {
 			makeEnemyItem("e3_1", "iron_dagger", 2, 2),
@@ -96,7 +95,7 @@ local Rounds: { RoundConfig } = {
 		enemyName = "Mossy Skeleton",
 		isMiniBoss = false,
 		isBoss = false,
-		timeoutPolicy = "SuddenDeathTo60s",
+		timeoutPolicy = "DefeatAt35s",
 		stats = scaleStats(4, false, false),
 		enemyItems = {
 			makeEnemyItem("e4_1", "training_blade", 1, 2),
@@ -109,7 +108,7 @@ local Rounds: { RoundConfig } = {
 		enemyName = "Thorn Imp",
 		isMiniBoss = false,
 		isBoss = false,
-		timeoutPolicy = "SuddenDeathTo60s",
+		timeoutPolicy = "DefeatAt35s",
 		stats = scaleStats(5, false, false),
 		enemyItems = {
 			makeEnemyItem("e5_1", "spiked_hauberk", 2, 2),
@@ -122,7 +121,7 @@ local Rounds: { RoundConfig } = {
 		enemyName = "Forest Troll",
 		isMiniBoss = true,
 		isBoss = false,
-		timeoutPolicy = "SuddenDeathTo60s",
+		timeoutPolicy = "DefeatAt35s",
 		stats = scaleStats(6, true, false),
 		enemyItems = {
 			makeEnemyItem("e6_1", "spiked_maul", 1, 2),
@@ -135,11 +134,11 @@ local Rounds: { RoundConfig } = {
 		enemyName = "Briar Archer",
 		isMiniBoss = false,
 		isBoss = false,
-		timeoutPolicy = "SuddenDeathTo60s",
+		timeoutPolicy = "DefeatAt35s",
 		stats = scaleStats(7, false, false),
 		enemyItems = {
 			makeEnemyItem("e7_1", "short_bow", 2, 1),
-			makeEnemyItem("e7_2", "leather_quiver", 4, 1),
+			makeEnemyItem("e7_2", "leather_quiver", 4, 2),
 			makeEnemyItem("e7_3", "venom_phial", 5, 3),
 		},
 	},
@@ -148,12 +147,12 @@ local Rounds: { RoundConfig } = {
 		enemyName = "Cinder Shaman",
 		isMiniBoss = false,
 		isBoss = false,
-		timeoutPolicy = "SuddenDeathTo60s",
+		timeoutPolicy = "DefeatAt35s",
 		stats = scaleStats(8, false, false),
 		enemyItems = {
 			makeEnemyItem("e8_1", "training_staff", 2, 1),
 			makeEnemyItem("e8_2", "fire_scroll", 3, 1),
-			makeEnemyItem("e8_3", "quick_crystal", 5, 3),
+			makeEnemyItem("e8_3", "quick_crystal", 2, 3),
 		},
 	},
 	{
@@ -161,7 +160,7 @@ local Rounds: { RoundConfig } = {
 		enemyName = "Ironback Guardian",
 		isMiniBoss = false,
 		isBoss = false,
-		timeoutPolicy = "SurviveToWin",
+		timeoutPolicy = "DefeatAt35s",
 		stats = scaleStats(9, false, false),
 		enemyItems = {
 			makeEnemyItem("e9_1", "plated_cuirass", 1, 2),
@@ -174,7 +173,7 @@ local Rounds: { RoundConfig } = {
 		enemyName = "Frost Stalker",
 		isMiniBoss = false,
 		isBoss = false,
-		timeoutPolicy = "SuddenDeathTo60s",
+		timeoutPolicy = "DefeatAt35s",
 		stats = scaleStats(10, false, false),
 		enemyItems = {
 			makeEnemyItem("e10_1", "viper_stiletto", 1, 2),
@@ -187,12 +186,12 @@ local Rounds: { RoundConfig } = {
 		enemyName = "Elder Warlord",
 		isMiniBoss = false,
 		isBoss = false,
-		timeoutPolicy = "SuddenDeathTo60s",
+		timeoutPolicy = "DefeatAt35s",
 		stats = scaleStats(11, false, false),
 		enemyItems = {
 			makeEnemyItem("e11_1", "tempered_longsword", 1, 2),
-			makeEnemyItem("e11_2", "flame_scepter", 3, 1),
-			makeEnemyItem("e11_3", "chrono_prism", 4, 4),
+			makeEnemyItem("e11_2", "flame_scepter", 5, 1),
+			makeEnemyItem("e11_3", "chrono_prism", 2, 3),
 		},
 	},
 	{
@@ -200,7 +199,7 @@ local Rounds: { RoundConfig } = {
 		enemyName = "Ancient Treant Lord",
 		isMiniBoss = false,
 		isBoss = true,
-		timeoutPolicy = "SuddenDeathTo60s",
+		timeoutPolicy = "DefeatAt35s",
 		stats = scaleStats(12, false, true),
 		enemyItems = {
 			makeEnemyItem("e12_1", "blood_cleaver", 1, 1),
@@ -221,6 +220,13 @@ local Chapter1Config = {
 function Chapter1Config.getRound(round: number): RoundConfig
 	local clamped = math.clamp(math.floor(round), 1, 12)
 	return Rounds[clamped]
+end
+
+function Chapter1Config.enemyStats(round: number, playerAtk: number): CombatantStats
+	local cfg = Chapter1Config.getRound(round)
+	local stats = table.clone(cfg.stats)
+	stats.dmgReduction = Balance.reduction(cfg.round, playerAtk)
+	return stats
 end
 
 -- Official v3.5 Shop Rarity Weights (sum always 100).

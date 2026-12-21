@@ -24,13 +24,15 @@ local EndReasonCode = table.freeze({
 	SurviveToWin = 2,
 	CompareHPPercent = 3,
 	HardCap = 4,
+	TimeoutLoss = 5,
 })
 
-local EndReasonName: { [number]: "KO" | "SurviveToWin" | "CompareHPPercent" | "HardCap" } = {
+local EndReasonName: { [number]: "KO" | "SurviveToWin" | "CompareHPPercent" | "HardCap" | "TimeoutLoss" } = {
 	[1] = "KO",
 	[2] = "SurviveToWin",
 	[3] = "CompareHPPercent",
 	[4] = "HardCap",
+	[5] = "TimeoutLoss",
 }
 
 local StatusId = table.freeze({
@@ -82,7 +84,7 @@ export type DecodedEvent = {
 export type DecodedReplay = {
 	version: number,
 	winner: "Player" | "Enemy",
-	endReason: "KO" | "SurviveToWin" | "CompareHPPercent" | "HardCap",
+	endReason: "KO" | "SurviveToWin" | "CompareHPPercent" | "HardCap" | "TimeoutLoss",
 	berserkEntered: boolean,
 	endTick: number,
 	seed: number,
@@ -106,7 +108,7 @@ export type EventWriter = {
 		self: EventWriter,
 		winner: "Player" | "Enemy",
 		endTick: number,
-		endReason: "KO" | "SurviveToWin" | "CompareHPPercent" | "HardCap",
+		endReason: "KO" | "SurviveToWin" | "CompareHPPercent" | "HardCap" | "TimeoutLoss",
 		berserkEntered: boolean
 	) -> buffer,
 	getEventCount: (self: EventWriter) -> number,
@@ -195,7 +197,7 @@ function EventLogCodec.createWriter(seed: number): EventWriter
 		_self: EventWriter,
 		winner: "Player" | "Enemy",
 		endTick: number,
-		endReason: "KO" | "SurviveToWin" | "CompareHPPercent" | "HardCap",
+		endReason: "KO" | "SurviveToWin" | "CompareHPPercent" | "HardCap" | "TimeoutLoss",
 		berserkEntered: boolean
 	): buffer
 		buffer.writeu8(buf, 0, CODEC_VERSION)

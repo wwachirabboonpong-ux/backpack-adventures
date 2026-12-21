@@ -571,7 +571,7 @@ local function updateHUD()
 	end
 
 	if timerLbl ~= nil then
-		local remainTicks = math.max(0, Constants.ROUND_TIMER_TICKS - math.floor(currentTickFloat))
+		local remainTicks = math.max(0, payload.maxTicks - math.floor(currentTickFloat))
 		local remainSec = remainTicks * Constants.TICK_MS / 1000
 		local secs = math.floor(remainSec)
 		local cs = math.round((remainSec - secs) * 100)
@@ -744,7 +744,12 @@ local function showResult()
 	end
 	if resultSubLbl ~= nil then
 		local sec = replay.endTick * Constants.TICK_MS / 1000
-		resultSubLbl.Text = string.format("%.1fs  |  %s  |  %d events", sec, replay.endReason, #replay.events)
+		resultSubLbl.Text = string.format(
+			"%.1fs  |  %s  |  %d events",
+			sec,
+			if replay.endReason == "TimeoutLoss" then "Time up" else replay.endReason,
+			#replay.events
+		)
 	end
 	if calloutBanner ~= nil then
 		calloutBanner.Visible = false
@@ -1453,7 +1458,7 @@ function BattleReplayer.Init(safeViewport: Frame)
 	timerLbl = makeLabel(
 		ctrl,
 		"Timer",
-		"30.00",
+		string.format("%.2f", Constants.ADVENTURE_TIMER_TICKS * Constants.TICK_MS / 1000),
 		UDim2.fromOffset(8, 4),
 		UDim2.fromOffset(64, 26),
 		15,
